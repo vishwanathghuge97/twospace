@@ -13,23 +13,23 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
-import android.view.ContextMenu;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.view.ActionMode;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.services.IAppInstallCallback;
@@ -38,7 +38,6 @@ import net.typeblog.shelter.services.ILoadIconCallback;
 import net.typeblog.shelter.services.IShelterService;
 import net.typeblog.shelter.services.ShelterService;
 import net.typeblog.shelter.util.ApplicationInfoWrapper;
-import net.typeblog.shelter.util.LocalStorageManager;
 import net.typeblog.shelter.util.Utility;
 
 import java.util.ArrayList;
@@ -49,23 +48,12 @@ import java.util.stream.Collectors;
 
 public class AppListFragment extends BaseFragment {
     static final String BROADCAST_REFRESH = "net.typeblog.shelter.broadcast.REFRESH";
-
-    // Menu Items
-    private static final int MENU_ITEM_CLONE = 10001;
-    private static final int MENU_ITEM_UNINSTALL = 10002;
-    private static final int MENU_ITEM_FREEZE = 10003;
-    private static final int MENU_ITEM_UNFREEZE = 10004;
-    private static final int MENU_ITEM_LAUNCH = 10005;
-    private static final int MENU_ITEM_CREATE_UNFREEZE_SHORTCUT = 10006;
-    private static final int MENU_ITEM_AUTO_FREEZE = 10007;
-    private static final int MENU_ITEM_ALLOW_CROSS_PROFILE_WIDGET = 10008;
-    private static final int MENU_ITEM_ALLOW_CROSS_PROFILE_INTERACTION = 10009;
+    static final String BROADCAST_PAUSE_ALL = "net.typeblog.shelter.broadcast.PAUSE_ALL";
 
     private IShelterService mService = null;
     private boolean mIsRemote = false;
     private boolean mRefreshing = false;
     private Drawable mDefaultIcon = null;
-    private ApplicationInfoWrapper mSelectedApp = null;
 
     // Cache of allowed Cross-profile widget providers
     // Only useful if this fragment manages the work profile
@@ -78,9 +66,13 @@ public class AppListFragment extends BaseFragment {
     private RecyclerView mList = null;
     private AppListAdapter mAdapter = null;
     private SwipeRefreshLayout mSwipeRefresh = null;
-
-    // Variable to store the current action mode object if any
-    private ActionMode mActionMode = null;
+    private View mLoadingView = null;
+    private View mEmptyState = null;
+    private TextView mEmptyTitle = null;
+    private TextView mEmptyMessage = null;
+    private View mEmptyAction = null;
+    private View mEmptySearchAction = null;
+    private boolean mHasLoaded = false;
 
     // Receiver for Refresh events
     // used for app changes
@@ -91,11 +83,13 @@ public class AppListFragment extends BaseFragment {
         }
     };
 
-    // Receiver for context menu closed event
-    private BroadcastReceiver mContextMenuClosedReceiver = new BroadcastReceiver() {
+    // Receiver for Pause all apps action from the Work overflow
+    private BroadcastReceiver mPauseAllReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            mSelectedApp = null;
+            if (mIsRemote) {
+                pauseAllShownApps();
+            }
         }
     };
 
@@ -109,6 +103,8 @@ public class AppListFragment extends BaseFragment {
                 query = null;
             }
             mAdapter.setSearchQuery(query);
+            updateEmptyState();
+            updateWorkPausableCount();
         }
     };
 
@@ -136,24 +132,29 @@ public class AppListFragment extends BaseFragment {
         LocalBroadcastManager.getInstance(getContext())
                 .registerReceiver(mRefreshReceiver, new IntentFilter(BROADCAST_REFRESH));
         LocalBroadcastManager.getInstance(getContext())
-                .registerReceiver(mContextMenuClosedReceiver,
-                        new IntentFilter(MainActivity.BROADCAST_CONTEXT_MENU_CLOSED));
-        LocalBroadcastManager.getInstance(getContext())
                 .registerReceiver(mSearchReceiver,
                         new IntentFilter(MainActivity.BROADCAST_SEARCH_FILTER_CHANGED));
+        if (mIsRemote) {
+            LocalBroadcastManager.getInstance(getContext())
+                    .registerReceiver(mPauseAllReceiver, new IntentFilter(BROADCAST_PAUSE_ALL));
+        }
+        if (mAdapter != null) {
+            updateEmptyState();
+            updateWorkPausableCount();
+        }
         refresh();
     }
 
     @Override
     public void onPause() {
         super.onPause();
-        mSelectedApp = null;
         LocalBroadcastManager.getInstance(getContext())
                 .unregisterReceiver(mRefreshReceiver);
         LocalBroadcastManager.getInstance(getContext())
-                .unregisterReceiver(mContextMenuClosedReceiver);
-        LocalBroadcastManager.getInstance(getContext())
                 .unregisterReceiver(mSearchReceiver);
+        if (mIsRemote) {
+            LocalBroadcastManager.getInstance(getContext()).unregisterReceiver(mPauseAllReceiver);
+        }
     }
 
     @Nullable
@@ -164,39 +165,103 @@ public class AppListFragment extends BaseFragment {
         // Save the views
         mList = view.findViewById(R.id.fragment_list_recycler_view);
         mSwipeRefresh = view.findViewById(R.id.fragment_swipe_refresh);
+        mLoadingView = view.findViewById(R.id.fragment_loading);
+        mEmptyState = view.findViewById(R.id.fragment_empty_state);
+        mEmptyTitle = view.findViewById(R.id.fragment_empty_title);
+        mEmptyMessage = view.findViewById(R.id.fragment_empty_message);
+        mEmptyAction = view.findViewById(R.id.fragment_empty_action);
+        mEmptySearchAction = view.findViewById(R.id.fragment_empty_search_action);
+
+        mSwipeRefresh.setColorSchemeResources(R.color.ts_primary);
+        mSwipeRefresh.setProgressBackgroundColorSchemeResource(R.color.ts_surface);
+        mList.setVisibility(View.INVISIBLE);
+        mLoadingView.setVisibility(View.VISIBLE);
+        mEmptyState.setVisibility(View.GONE);
+
         mAdapter = new AppListAdapter(mService, mDefaultIcon);
-        mAdapter.setContextMenuHandler((info, v) -> {
-            mSelectedApp = info;
-            mList.showContextMenuForChild(v);
-        });
-        if (mIsRemote) {
-            // Allow multi-select actions if this is in the work profile
-            // to allow things like multi-app unfreeze shortcuts
-            mAdapter.allowMultiSelect();
-            mAdapter.setActionModeHandler(this::createMultiSelectActionMode);
-            mAdapter.setActionModeCancelHandler(() -> {
-                if (mActionMode != null) {
-                    mActionMode.finish();
-                }
-            });
-        }
+        mAdapter.setAppActionHandler(info -> showAppActionsSheet(info));
+        mAdapter.setOnEmptyChangedListener(this::updateEmptyState);
         mList.setAdapter(mAdapter);
         mList.setLayoutManager(new LinearLayoutManager(getActivity()));
         mList.setHasFixedSize(true);
 
         mSwipeRefresh.setOnRefreshListener(this::refresh);
-        registerForContextMenu(mList);
+        mEmptyAction.setOnClickListener(v -> onEmptyActionClicked());
+        mEmptySearchAction.setOnClickListener(v -> onEmptyActionClicked());
 
         return view;
+    }
+
+    private void updateEmptyState() {
+        if (!mHasLoaded || mAdapter == null || mEmptyState == null) return;
+
+        int total = mAdapter.getTotalCount();
+        int shown = mAdapter.getItemCount();
+        if (total == 0) {
+            mEmptyState.setVisibility(View.VISIBLE);
+            if (mIsRemote) {
+                mEmptyTitle.setText(R.string.main_empty_work_title);
+                mEmptyMessage.setText(R.string.main_empty_work_body);
+                ((TextView) mEmptyAction).setText(R.string.main_empty_work_action);
+                mEmptyAction.setVisibility(View.VISIBLE);
+                mEmptySearchAction.setVisibility(View.GONE);
+            } else {
+                mEmptyTitle.setText(R.string.main_empty_title);
+                mEmptyMessage.setText(R.string.main_empty_body);
+                mEmptyAction.setVisibility(View.GONE);
+                mEmptySearchAction.setVisibility(View.GONE);
+            }
+        } else if (shown == 0) {
+            mEmptyState.setVisibility(View.VISIBLE);
+            mEmptyTitle.setText(getString(R.string.main_empty_search_title, mAdapter.getSearchQuery()));
+            mEmptyMessage.setText(R.string.main_empty_search_body);
+            mEmptyAction.setVisibility(View.GONE);
+            mEmptySearchAction.setVisibility(View.VISIBLE);
+        } else {
+            mEmptyState.setVisibility(View.GONE);
+        }
+    }
+
+    private void onEmptyActionClicked() {
+        if (mAdapter.getTotalCount() == 0 && mIsRemote) {
+            ((MainActivity) getActivity()).selectTab(false);
+        } else {
+            Intent intent = new Intent(MainActivity.BROADCAST_SEARCH_FILTER_CHANGED);
+            intent.putExtra("text", "");
+            LocalBroadcastManager.getInstance(getContext()).sendBroadcast(intent);
+            LocalBroadcastManager.getInstance(getContext())
+                    .sendBroadcast(new Intent(MainActivity.BROADCAST_CLEAR_SEARCH));
+        }
+    }
+
+    private void pauseAllShownApps() {
+        if (mAdapter == null) return;
+        int count = mAdapter.getItemCount();
+        for (int i = 0; i < count; i++) {
+            ApplicationInfoWrapper app = mAdapter.getItem(i);
+            if (app.isSystem() || app.isHidden()) continue;
+            try {
+                mService.freezeApp(app);
+            } catch (RemoteException ignored) {
+            }
+        }
+        Toast.makeText(getContext(), R.string.toast_all_paused, Toast.LENGTH_SHORT).show();
+        refresh();
+    }
+
+    private void updateWorkPausableCount() {
+        if (!mIsRemote || mAdapter == null || !(getActivity() instanceof MainActivity)) return;
+        int pausable = 0;
+        for (int i = 0; i < mAdapter.getItemCount(); i++) {
+            ApplicationInfoWrapper app = mAdapter.getItem(i);
+            if (!app.isSystem() && !app.isHidden()) pausable++;
+        }
+        ((MainActivity) getActivity()).onWorkPausableCount(pausable);
     }
 
     void refresh() {
         if (mAdapter == null) return;
         if (mRefreshing) return;
-        if (mAdapter.isMultiSelectMode()) {
-            mSwipeRefresh.setRefreshing(false);
-            return; // Disallow refreshing when we are multi-selecting
-        }
         mRefreshing = true;
         mSwipeRefresh.setRefreshing(true);
 
@@ -219,15 +284,16 @@ public class AppListFragment extends BaseFragment {
                         }
                     }
 
-                    if (mIsRemote) {
-                        Utility.deleteMissingApps(
-                                LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE,
-                                apps);
-                    }
                     runOnUiThread(() -> {
                         mSwipeRefresh.setRefreshing(false);
+                        mHasLoaded = true;
+                        mLoadingView.setVisibility(View.GONE);
+                        mList.setVisibility(View.VISIBLE);
                         mAdapter.setData(apps);
+                        ((MainActivity) getActivity()).onAppCount(mIsRemote, apps.size());
                         mRefreshing = false;
+                        updateEmptyState();
+                        updateWorkPausableCount();
                     });
                 }
             }, ((MainActivity) getActivity()).mShowAll);
@@ -236,222 +302,177 @@ public class AppListFragment extends BaseFragment {
         }
     }
 
-    // Enter multi-select mode for work profile
-    boolean createMultiSelectActionMode() {
-        mActionMode = ((AppCompatActivity) getActivity()).startSupportActionMode(new ActionMode.Callback() {
-            @Override
-            public boolean onCreateActionMode(ActionMode mode, Menu menu) {
-                menu.add(Menu.NONE, MENU_ITEM_CREATE_UNFREEZE_SHORTCUT, Menu.NONE, R.string.create_unfreeze_shortcut)
-                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
-                return true;
-            }
+    private void showAppActionsSheet(final ApplicationInfoWrapper app) {
+        final BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        View sheet = LayoutInflater.from(requireContext()).inflate(R.layout.sheet_app_actions, null);
+        dialog.setContentView(sheet);
 
-            @Override
-            public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-                mode.setTitle(R.string.batch_operation);
-                return true;
-            }
+        final String packageName = app.getPackageName();
+        ((TextView) sheet.findViewById(R.id.sheet_app_title)).setText(app.getLabel());
+        ((TextView) sheet.findViewById(R.id.sheet_app_caption)).setText(
+                !mIsRemote ? R.string.fragment_profile_main
+                        : app.isHidden() ? R.string.sheet_caption_work_paused
+                        : R.string.fragment_profile_work);
 
-            @Override
-            public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
-                List<ApplicationInfoWrapper> list = mAdapter.getSelectedItems();
-                if (list == null) {
-                    // We can't perform any action on nothing
-                    return false;
+        final ImageView appIcon = sheet.findViewById(R.id.sheet_app_icon);
+        appIcon.setImageDrawable(mDefaultIcon);
+        try {
+            mService.loadIcon(app, new ILoadIconCallback.Stub() {
+                @Override
+                public void callback(Bitmap icon) {
+                    runOnUiThread(() -> appIcon.setImageBitmap(icon));
                 }
+            });
+        } catch (RemoteException ignored) {
+        }
 
-                switch (item.getItemId()) {
-                    case MENU_ITEM_CREATE_UNFREEZE_SHORTCUT:
-                        // When multiple apps are selected for creating unfreeze & launch shortcut
-                        // the shortcut will launch the first one, before which all the others
-                        // will be unfrozen. This helps apps that has dependency relationships.
-                        loadIconAndAddUnfreezeShortcut(list.get(0), list);
-                        mode.finish();
-                        return true;
+        sheet.findViewById(R.id.sheet_btn_open).setOnClickListener(v -> {
+            dialog.dismiss();
+            Intent intent = new Intent(DummyActivity.UNFREEZE_AND_LAUNCH);
+            intent.setComponent(new ComponentName(getContext(), DummyActivity.class));
+            intent.putExtra("packageName", packageName);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            DummyActivity.registerSameProcessRequest(intent);
+            startActivity(intent);
+        });
+
+        final View rowPause = sheet.findViewById(R.id.sheet_row_pause);
+        final ImageView pauseIcon = sheet.findViewById(R.id.sheet_pause_icon);
+        final TextView pauseLabel = sheet.findViewById(R.id.sheet_pause_label);
+        final TextView pauseCaption = sheet.findViewById(R.id.sheet_pause_caption);
+        if (mIsRemote) {
+            rowPause.setVisibility(View.VISIBLE);
+            boolean paused = app.isHidden();
+            pauseIcon.setImageResource(paused ? R.drawable.ic_resume_24 : R.drawable.ic_pause_24);
+            pauseLabel.setText(paused ? R.string.sheet_resume : R.string.sheet_pause);
+            pauseCaption.setVisibility(paused ? View.GONE : View.VISIBLE);
+            rowPause.setOnClickListener(v -> {
+                dialog.dismiss();
+                if (app.isHidden()) {
+                    try {
+                        mService.unfreezeApp(app);
+                    } catch (RemoteException ignored) {
+                    }
+                    Toast.makeText(getContext(),
+                            getString(R.string.toast_resumed, app.getLabel()), Toast.LENGTH_SHORT).show();
+                } else {
+                    try {
+                        mService.freezeApp(app);
+                    } catch (RemoteException ignored) {
+                    }
+                    Toast.makeText(getContext(),
+                            getString(R.string.toast_paused, app.getLabel()), Toast.LENGTH_SHORT).show();
                 }
+                refresh();
+            });
+        } else {
+            rowPause.setVisibility(View.GONE);
+        }
 
-                return false;
-            }
-
-            @Override
-            public void onDestroyActionMode(ActionMode mode) {
-                mActionMode = null;
-                mAdapter.cancelMultiSelectMode();
+        final View rowClone = sheet.findViewById(R.id.sheet_row_clone);
+        rowClone.setVisibility(app.isSystem() ? View.GONE : View.VISIBLE);
+        ((TextView) sheet.findViewById(R.id.sheet_clone_label)).setText(
+                mIsRemote ? R.string.sheet_add_to_personal : R.string.sheet_add_to_work);
+        rowClone.setOnClickListener(v -> {
+            dialog.dismiss();
+            if (Utility.isMIUI() && !app.isSystem()) {
+                // Cannot clone non-system apps on MIUI
+                new AlertDialog.Builder(requireContext())
+                        .setMessage(R.string.miui_cannot_clone)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .setNegativeButton(R.string.continue_anyway, (diag, button) ->
+                                installOrUninstall(app, true))
+                        .show();
+            } else {
+                installOrUninstall(app, true);
             }
         });
-        return true;
-    }
 
-    @Override
-    public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
-        super.onCreateContextMenu(menu, v, menuInfo);
-        if (mSelectedApp == null) return;
-
+        final View rowShortcut = sheet.findViewById(R.id.sheet_row_shortcut);
+        final View dividerBeforeMore = sheet.findViewById(R.id.sheet_divider_before_more);
+        final View moreToggle = sheet.findViewById(R.id.sheet_more_toggle);
+        final View moreOptions = sheet.findViewById(R.id.sheet_more_options);
+        final ImageView moreChevron = sheet.findViewById(R.id.sheet_more_chevron);
         if (mIsRemote) {
-            if (!mSelectedApp.isSystem())
-                menu.add(Menu.NONE, MENU_ITEM_CLONE, Menu.NONE, R.string.clone_to_main_profile);
-            // Freezing / Unfreezing is only available in profiles that we can control
-            if (mSelectedApp.isHidden()) {
-                menu.add(Menu.NONE, MENU_ITEM_UNFREEZE, Menu.NONE, R.string.unfreeze_app);
-                menu.add(Menu.NONE, MENU_ITEM_LAUNCH, Menu.NONE, R.string.unfreeze_and_launch);
-            } else {
-                menu.add(Menu.NONE, MENU_ITEM_FREEZE, Menu.NONE, R.string.freeze_app);
-                menu.add(Menu.NONE, MENU_ITEM_LAUNCH, Menu.NONE, R.string.launch);
-            }
-            // Cross-profile widget / packages settings is also limited to work profile
-            MenuItem crossProfileWdiegt =
-                    menu.add(Menu.NONE, MENU_ITEM_ALLOW_CROSS_PROFILE_WIDGET, Menu.NONE,
-                            R.string.allow_cross_profile_widgets);
-            crossProfileWdiegt.setCheckable(true);
-            crossProfileWdiegt.setChecked(
-                    mCrossProfileWidgetProviders.contains(mSelectedApp.getPackageName()));
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                MenuItem crossProfileInteraction =
-                        menu.add(Menu.NONE, MENU_ITEM_ALLOW_CROSS_PROFILE_INTERACTION, Menu.NONE,
-                                R.string.allow_cross_profile_interaction);
-                crossProfileInteraction.setCheckable(true);
-                crossProfileInteraction.setChecked(
-                        mCrossProfilePackages.contains(mSelectedApp.getPackageName()));
-            }
-
-            // TODO: If we implement God Mode (i.e. Shelter as device owner), we should
-            // TODO: use two different lists to store auto freeze apps because we'll be
-            // TODO: able to freeze apps in main profile.
-            MenuItem autoFreeze = menu.add(Menu.NONE, MENU_ITEM_AUTO_FREEZE, Menu.NONE, R.string.auto_freeze);
-            autoFreeze.setCheckable(true);
-            autoFreeze.setChecked(
-                    LocalStorageManager.getInstance().stringListContains(
-                            LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE, mSelectedApp.getPackageName()));
-            menu.add(Menu.NONE, MENU_ITEM_CREATE_UNFREEZE_SHORTCUT, Menu.NONE, R.string.create_unfreeze_shortcut);
+            rowShortcut.setVisibility(View.VISIBLE);
+            rowShortcut.setOnClickListener(v -> {
+                dialog.dismiss();
+                loadIconAndAddUnfreezeShortcut(app, null);
+            });
+            dividerBeforeMore.setVisibility(View.VISIBLE);
+            moreToggle.setVisibility(View.VISIBLE);
+            moreOptions.setVisibility(View.GONE);
+            moreChevron.setRotation(90f);
+            moreToggle.setOnClickListener(v -> {
+                boolean expanded = moreOptions.getVisibility() != View.VISIBLE;
+                moreOptions.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                moreChevron.setRotation(expanded ? 270f : 90f);
+            });
         } else {
-            menu.add(Menu.NONE, MENU_ITEM_CLONE, Menu.NONE, R.string.clone_to_work_profile);
+            rowShortcut.setVisibility(View.GONE);
+            dividerBeforeMore.setVisibility(View.GONE);
+            moreToggle.setVisibility(View.GONE);
+            moreOptions.setVisibility(View.GONE);
         }
 
-        if (!mSelectedApp.isSystem()) {
-            // We can't uninstall system apps in both cases
-            // but we'll be able to "freeze" them
-            menu.add(Menu.NONE, MENU_ITEM_UNINSTALL, Menu.NONE, R.string.uninstall_app);
-        }
-
-        if (menu.size() > 0) {
-            // Only set title when the menu is not empty
-            // this ensures that no menu will be shown
-            // if no operation available
-            menu.setHeaderTitle(
-                    getString(R.string.app_context_menu_title, mSelectedApp.getLabel()));
-        }
-    }
-
-    @Override
-    public boolean onContextItemSelected(MenuItem item) {
-        if (mSelectedApp == null) return false;
-
-        switch (item.getItemId()) {
-            case MENU_ITEM_CLONE:
-                if (Utility.isMIUI() && !mSelectedApp.isSystem()) {
-                    // Cannot clone non-system apps on MIUI
-                    // Keep this variable intact when showing the dialog
-                    final ApplicationInfoWrapper selectedApp = mSelectedApp;
-                    new AlertDialog.Builder(getContext())
-                            .setMessage(R.string.miui_cannot_clone)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .setNegativeButton(R.string.continue_anyway, (diag, button) ->
-                                    installOrUninstall(selectedApp, true))
-                            .show();
-                } else {
-                    installOrUninstall(mSelectedApp, true);
-                }
-                return true;
-            case MENU_ITEM_UNINSTALL:
-                installOrUninstall(mSelectedApp, false);
-                return true;
-            case MENU_ITEM_FREEZE:
-                try {
-                    mService.freezeApp(mSelectedApp);
-                } catch (RemoteException e) {
-
-                }
-                Toast.makeText(getContext(),
-                        getString(R.string.freeze_success, mSelectedApp.getLabel()), Toast.LENGTH_SHORT).show();
-                refresh();
-                return true;
-            case MENU_ITEM_UNFREEZE:
-                try {
-                    mService.unfreezeApp(mSelectedApp);
-                } catch (RemoteException e) {
-
-                }
-                Toast.makeText(getContext(),
-                        getString(R.string.unfreeze_success, mSelectedApp.getLabel()), Toast.LENGTH_SHORT).show();
-                refresh();
-                return true;
-            case MENU_ITEM_LAUNCH:
-                // LAUNCH and UNFREEZE_AND_LAUNCH share the same ID
-                // because the implementation of UNFREEZE_AND_LAUNCH in DummyActivity
-                // will work for both
-                Intent intent = new Intent(DummyActivity.UNFREEZE_AND_LAUNCH);
-                intent.setComponent(new ComponentName(getContext(), DummyActivity.class));
-                intent.putExtra("packageName", mSelectedApp.getPackageName());
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                DummyActivity.registerSameProcessRequest(intent);
-                startActivity(intent);
-                return true;
-            case MENU_ITEM_CREATE_UNFREEZE_SHORTCUT:
-                loadIconAndAddUnfreezeShortcut(mSelectedApp, null);
-                return true;
-            case MENU_ITEM_AUTO_FREEZE:
-                boolean orig = LocalStorageManager.getInstance().stringListContains(
-                        LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE, mSelectedApp.getPackageName());
-
-                if (!orig) {
-                    LocalStorageManager.getInstance().appendStringList(
-                            LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE, mSelectedApp.getPackageName());
-                } else {
-                    LocalStorageManager.getInstance().removeFromStringList(
-                            LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE, mSelectedApp.getPackageName());
-                }
-                return true;
-            case MENU_ITEM_ALLOW_CROSS_PROFILE_WIDGET: {
-                boolean newState = !item.isChecked();
-                try {
-                    if (mService.setCrossProfileWidgetProviderEnabled(mSelectedApp.getPackageName(), newState)) {
-                        item.setChecked(newState);
-
-                        // Update the cached list of all cross-profile widget providers
-                        if (newState) {
-                            mCrossProfileWidgetProviders.add(mSelectedApp.getPackageName());
-                        } else {
-                            mCrossProfileWidgetProviders.remove(mSelectedApp.getPackageName());
-                        }
-                    }
-                } catch (RemoteException e) {
-
-                }
-                return true;
+        final CompoundButton widgetsSwitch = sheet.findViewById(R.id.sheet_widgets_switch);
+        widgetsSwitch.setChecked(mCrossProfileWidgetProviders.contains(packageName));
+        final boolean[] revertingWidgetsSwitch = new boolean[1];
+        widgetsSwitch.setOnCheckedChangeListener((button, isChecked) -> {
+            if (revertingWidgetsSwitch[0]) return;
+            boolean res = false;
+            try {
+                res = mService.setCrossProfileWidgetProviderEnabled(packageName, isChecked);
+            } catch (RemoteException ignored) {
             }
-            case MENU_ITEM_ALLOW_CROSS_PROFILE_INTERACTION: {
-                boolean newState = !item.isChecked();
-                if (newState) {
-                    mCrossProfilePackages.add(mSelectedApp.getPackageName());
+            if (res) {
+                if (isChecked) {
+                    mCrossProfileWidgetProviders.add(packageName);
                 } else {
-                    mCrossProfilePackages.remove(mSelectedApp.getPackageName());
+                    mCrossProfileWidgetProviders.remove(packageName);
+                }
+            } else {
+                revertingWidgetsSwitch[0] = true;
+                widgetsSwitch.setChecked(!isChecked);
+                revertingWidgetsSwitch[0] = false;
+            }
+        });
+        sheet.findViewById(R.id.sheet_row_widgets).setOnClickListener(
+                v -> widgetsSwitch.setChecked(!widgetsSwitch.isChecked()));
+
+        final View rowInteraction = sheet.findViewById(R.id.sheet_row_interaction);
+        final CompoundButton interactionSwitch = sheet.findViewById(R.id.sheet_interaction_switch);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            rowInteraction.setVisibility(View.VISIBLE);
+            interactionSwitch.setChecked(mCrossProfilePackages.contains(packageName));
+            interactionSwitch.setOnCheckedChangeListener((button, isChecked) -> {
+                if (isChecked) {
+                    mCrossProfilePackages.add(packageName);
+                } else {
+                    mCrossProfilePackages.remove(packageName);
                 }
                 try {
                     mService.setCrossProfilePackages(new ArrayList<>(mCrossProfilePackages));
-                    item.setChecked(newState);
                 } catch (RemoteException ignored) {
-
                 }
-                return true;
-            }
+            });
+            rowInteraction.setOnClickListener(
+                    v -> interactionSwitch.setChecked(!interactionSwitch.isChecked()));
+        } else {
+            rowInteraction.setVisibility(View.GONE);
         }
 
-        return super.onContextItemSelected(item);
+        final View rowUninstall = sheet.findViewById(R.id.sheet_row_uninstall);
+        rowUninstall.setVisibility(app.isSystem() ? View.GONE : View.VISIBLE);
+        rowUninstall.setOnClickListener(v -> {
+            dialog.dismiss();
+            installOrUninstall(app, false);
+        });
+
+        dialog.show();
     }
 
     void installOrUninstall(final ApplicationInfoWrapper app, final boolean isInstall) {
-        mSelectedApp = null;
         IAppInstallCallback.Stub callback = new IAppInstallCallback.Stub() {
             @Override
             public void callback(int result) {
@@ -474,15 +495,17 @@ public class AppListFragment extends BaseFragment {
 
     void installAppCallback(int result, ApplicationInfoWrapper app, boolean isInstall) {
         if (result == Activity.RESULT_OK) {
-            String message = getString(isInstall ? R.string.clone_success : R.string.uninstall_success);
-            message = String.format(message, app.getLabel());
-            Toast.makeText(getContext(), message, Toast.LENGTH_SHORT).show();
+            int messageRes = isInstall
+                    ? (mIsRemote ? R.string.toast_added_to_personal : R.string.toast_added_to_work)
+                    : R.string.toast_uninstalled;
+            Toast.makeText(getContext(),
+                    String.format(getString(messageRes), app.getLabel()), Toast.LENGTH_SHORT).show();
             LocalBroadcastManager.getInstance(getContext())
                     .sendBroadcast(new Intent(BROADCAST_REFRESH));
         } else if (result == ShelterService.RESULT_CANNOT_INSTALL_SYSTEM_APP) {
             Toast.makeText(getContext(),
-                    getString(isInstall ? R.string.clone_fail_system_app :
-                            R.string.uninstall_fail_system_app), Toast.LENGTH_SHORT).show();
+                    getString(isInstall ? R.string.toast_cannot_add : R.string.toast_cannot_uninstall),
+                    Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -511,7 +534,7 @@ public class AppListFragment extends BaseFragment {
                     .map(ApplicationInfoWrapper::getPackageName).collect(Collectors.joining(","));
             id += appListStr.hashCode();
             // Multiple apps can be added so that
-            // these "linked" apps are all unfrozen
+            // these "linked" apps are all resumed
             // before launching the main app
             // Note: PersistableBundle doesn't support String array lists inside them
             launchIntent.putExtra("linkedPackages", appListStr);

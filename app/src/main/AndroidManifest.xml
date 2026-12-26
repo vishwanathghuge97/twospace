@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- For querying apps on Android R and later -->
     <queries>
@@ -50,7 +50,7 @@
 
         <!-- Setup Wizard -->
         <activity android:name=".ui.SetupWizardActivity"
-            android:theme="@style/SuwThemeMaterial.Light"
+            android:theme="@style/AppTheme"
             android:launchMode="singleTask"
             android:exported="false"/>
 
@@ -158,17 +158,10 @@
         <service android:name=".services.FreezeService"
             android:foregroundServiceType="systemExempted" />
 
-        <!-- Payment stub service -->
-        <service android:name=".services.PaymentStubService"
-            android:exported="true"
-            android:enabled="false"
-            android:permission="android.permission.BIND_NFC_SERVICE">
-            <intent-filter>
-                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE"/>
-            </intent-filter>
-            <meta-data android:name="android.nfc.cardemulation.host_apdu_service"
-                android:resource="@xml/payment_stub"/>
-        </service>
+        <!-- Receives the result of the in-app update install session -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
 
     </application>
 

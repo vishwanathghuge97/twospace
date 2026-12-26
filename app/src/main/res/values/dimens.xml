@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="ts_space_1">4dp</dimen>
+    <dimen name="ts_space_2">8dp</dimen>
+    <dimen name="ts_space_3">12dp</dimen>
+    <dimen name="ts_space_4">16dp</dimen>
+    <dimen name="ts_space_5">20dp</dimen>
+    <dimen name="ts_space_6">24dp</dimen>
+    <dimen name="ts_space_8">32dp</dimen>
+    <dimen name="ts_radius_card">16dp</dimen>
+    <dimen name="ts_radius_sheet">24dp</dimen>
+    <dimen name="ts_radius_dialog">24dp</dimen>
+    <dimen name="ts_radius_chip">999dp</dimen>
+    <dimen name="ts_row_height">64dp</dimen>
+    <dimen name="ts_icon_size">44dp</dimen>
+    <dimen name="ts_touch_target">48dp</dimen>
+    <dimen name="ts_bottom_nav_height">64dp</dimen>
+</resources>

@@ -4,6 +4,7 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,6 +15,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -24,6 +26,7 @@ import androidx.preference.PreferenceFragmentCompat;
 
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.services.IShelterService;
+import net.typeblog.shelter.update.UpdateController;
 import net.typeblog.shelter.util.SettingsManager;
 import net.typeblog.shelter.util.Utility;
 
@@ -32,16 +35,14 @@ import java.util.Arrays;
 public class SettingsFragment extends PreferenceFragmentCompat implements Preference.OnPreferenceChangeListener {
     private static final String SETTINGS_VERSION = "settings_version";
     private static final String SETTINGS_SOURCE_CODE = "settings_source_code";
-    private static final String SETTINGS_TRANSLATE = "settings_translate";
-    private static final String SETTINGS_BUG_REPORT = "settings_bug_report";
-    private static final String SETTINGS_PATREON = "settings_patreon";
+    private static final String SETTINGS_CHECK_UPDATES = "settings_check_updates";
     private static final String SETTINGS_CROSS_PROFILE_FILE_CHOOSER = "settings_cross_profile_file_chooser";
     private static final String SETTINGS_BLOCK_CONTACTS_SEARCHING = "settings_block_contacts_searching";
     private static final String SETTINGS_AUTO_FREEZE_SERVICE = "settings_auto_freeze_service";
     private static final String SETTINGS_AUTO_FREEZE_DELAY = "settings_auto_freeze_delay";
     private static final String SETTINGS_SKIP_FOREGROUND = "settings_dont_freeze_foreground";
-    private static final String SETTINGS_PAYMENT_STUB = "settings_payment_stub";
 
+    private static final String SOURCE_CODE_URL = "https://gitea.angry.im/PeterCxy/Shelter";
     private static final int[] AUTO_FREEZE_DELAY_SECONDS = new int[]{0, 60, 2 * 60, 5 * 60};
 
     private SettingsManager mManager = SettingsManager.getInstance();
@@ -51,13 +52,17 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     private CheckBoxPreference mPrefBlockContactsSearching = null;
     private CheckBoxPreference mPrefAutoFreezeService = null;
     private CheckBoxPreference mPrefSkipForeground = null;
-    private CheckBoxPreference mPrefPaymentStub = null;
 
     private DropDownPreference mPrefAutoFreezeDelay = null;
+
+    private UpdateController mUpdateController = null;
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        view.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.ts_bg));
+        setDivider(new ColorDrawable(ContextCompat.getColor(requireContext(), R.color.ts_border)));
+        setDividerHeight(1);
         ViewCompat.setOnApplyWindowInsetsListener(view.findViewById(androidx.preference.R.id.recycler_view), (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPaddingRelative(0, 0, 0, insets.bottom);
@@ -72,51 +77,73 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 ((Bundle) getActivity().getIntent().getParcelableExtra("extras")).getBinder("profile_service"));
 
         // Set the displayed version
-        try {
-            findPreference(SETTINGS_VERSION).setSummary(
-                    getContext().getPackageManager().getPackageInfo(
-                            getContext().getPackageName(), 0).versionName);
-        } catch (PackageManager.NameNotFoundException e) {
-            // WTF?
+        Preference prefVersion = findPreference(SETTINGS_VERSION);
+        if (prefVersion != null) {
+            try {
+                prefVersion.setSummary(
+                        getContext().getPackageManager().getPackageInfo(
+                                getContext().getPackageName(), 0).versionName);
+            } catch (PackageManager.NameNotFoundException e) {
+                // WTF?
+            }
+        }
+
+        // Manual update check (Settings -> About -> Check for updates)
+        Preference prefCheckUpdates = findPreference(SETTINGS_CHECK_UPDATES);
+        if (prefCheckUpdates != null) {
+            prefCheckUpdates.setOnPreferenceClickListener(pref -> {
+                if (mUpdateController == null) {
+                    mUpdateController = new UpdateController(requireActivity());
+                }
+                mUpdateController.startCheck();
+                return true;
+            });
         }
 
         // Open source code url on click
-        findPreference(SETTINGS_SOURCE_CODE)
-                .setOnPreferenceClickListener(this::openSummaryUrl);
-        findPreference(SETTINGS_BUG_REPORT)
-                .setOnPreferenceClickListener(this::openSummaryUrl);
-        findPreference(SETTINGS_PATREON)
-                .setOnPreferenceClickListener(this::openSummaryUrl);
-        findPreference(SETTINGS_TRANSLATE)
-                .setOnPreferenceClickListener(this::openSummaryUrl);
+        Preference prefSourceCode = findPreference(SETTINGS_SOURCE_CODE);
+        if (prefSourceCode != null) {
+            prefSourceCode.setOnPreferenceClickListener(pref -> {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_CODE_URL)));
+                return true;
+            });
+        }
 
         // === Interactions ===
-        mPrefCrossProfileFileChooser = (CheckBoxPreference) findPreference(SETTINGS_CROSS_PROFILE_FILE_CHOOSER);
-        mPrefCrossProfileFileChooser.setChecked(mManager.getCrossProfileFileChooserEnabled());
-        mPrefCrossProfileFileChooser.setOnPreferenceChangeListener(this);
-        mPrefBlockContactsSearching = (CheckBoxPreference) findPreference(SETTINGS_BLOCK_CONTACTS_SEARCHING);
-        mPrefBlockContactsSearching.setChecked(mManager.getBlockContactsSearchingEnabled());
-        mPrefBlockContactsSearching.setOnPreferenceChangeListener(this);
-        mPrefPaymentStub = (CheckBoxPreference) findPreference(SETTINGS_PAYMENT_STUB);
-        mPrefPaymentStub.setChecked(mManager.getPaymentStubEnabled());
-        mPrefPaymentStub.setOnPreferenceChangeListener(this);
+        mPrefCrossProfileFileChooser = findPreference(SETTINGS_CROSS_PROFILE_FILE_CHOOSER);
+        if (mPrefCrossProfileFileChooser != null) {
+            mPrefCrossProfileFileChooser.setChecked(mManager.getCrossProfileFileChooserEnabled());
+            mPrefCrossProfileFileChooser.setOnPreferenceChangeListener(this);
+        }
+        mPrefBlockContactsSearching = findPreference(SETTINGS_BLOCK_CONTACTS_SEARCHING);
+        if (mPrefBlockContactsSearching != null) {
+            mPrefBlockContactsSearching.setChecked(mManager.getBlockContactsSearchingEnabled());
+            mPrefBlockContactsSearching.setOnPreferenceChangeListener(this);
+        }
 
         // === Services ===
-        mPrefAutoFreezeService = (CheckBoxPreference) findPreference(SETTINGS_AUTO_FREEZE_SERVICE);
-        mPrefAutoFreezeService.setChecked(mManager.getAutoFreezeServiceEnabled());
-        mPrefAutoFreezeService.setOnPreferenceChangeListener(this);
+        mPrefAutoFreezeService = findPreference(SETTINGS_AUTO_FREEZE_SERVICE);
+        if (mPrefAutoFreezeService != null) {
+            mPrefAutoFreezeService.setChecked(mManager.getAutoFreezeServiceEnabled());
+            mPrefAutoFreezeService.setOnPreferenceChangeListener(this);
+        }
         mPrefAutoFreezeDelay = findPreference(SETTINGS_AUTO_FREEZE_DELAY);
-        mPrefAutoFreezeDelay.setOnPreferenceChangeListener(this);
-        mPrefAutoFreezeDelay.setEntries(Arrays.stream(AUTO_FREEZE_DELAY_SECONDS).mapToObj((it) -> getString(R.string.format_minutes, it / 60)).toArray(String[]::new));
-        mPrefAutoFreezeDelay.setEntryValues(Arrays.stream(AUTO_FREEZE_DELAY_SECONDS).mapToObj(String::valueOf).toArray(String[]::new));
+        if (mPrefAutoFreezeDelay != null) {
+            mPrefAutoFreezeDelay.setOnPreferenceChangeListener(this);
+            mPrefAutoFreezeDelay.setEntries(Arrays.stream(AUTO_FREEZE_DELAY_SECONDS).mapToObj(this::getAutoFreezeDelayLabel).toArray(String[]::new));
+            mPrefAutoFreezeDelay.setEntryValues(Arrays.stream(AUTO_FREEZE_DELAY_SECONDS).mapToObj(String::valueOf).toArray(String[]::new));
+        }
         updateAutoFreezeDelay();
-        mPrefSkipForeground = (CheckBoxPreference) findPreference(SETTINGS_SKIP_FOREGROUND);
-        mPrefSkipForeground.setChecked(mManager.getSkipForegroundEnabled());
-        mPrefSkipForeground.setOnPreferenceChangeListener(this);
+        mPrefSkipForeground = findPreference(SETTINGS_SKIP_FOREGROUND);
+        if (mPrefSkipForeground != null) {
+            mPrefSkipForeground.setChecked(mManager.getSkipForegroundEnabled());
+            mPrefSkipForeground.setOnPreferenceChangeListener(this);
+        }
+        updateAutoPauseRows();
 
         // Disable FileSuttle on Q for now
         // Supported on R and beyond
-        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && mPrefCrossProfileFileChooser != null) {
             mPrefCrossProfileFileChooser.setEnabled(false);
         }
 
@@ -124,7 +151,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
         // as it requires SYSTEM_ALERT_WINDOW which
         // is not allowed on Go devices
         ActivityManager am = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
-        if (am.isLowRamDevice()) {
+        if (am.isLowRamDevice() && mPrefCrossProfileFileChooser != null) {
             mPrefCrossProfileFileChooser.setEnabled(false);
         }
     }
@@ -136,17 +163,58 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
         // Update all preferences that may change when returning
         // i.e. preferences that open another dialog for picking
         updateAutoFreezeDelay();
+
+        // Resume an update flow after the install-permission screen
+        if (mUpdateController != null) {
+            mUpdateController.onResume();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (mUpdateController != null) {
+            mUpdateController.onStop();
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        if (mUpdateController != null) {
+            mUpdateController.onDestroy();
+            mUpdateController = null;
+        }
     }
 
     private void updateAutoFreezeDelay() {
-        mPrefAutoFreezeDelay.setSummary(getString(R.string.format_minutes, mManager.getAutoFreezeDelay() / 60));
+        if (mPrefAutoFreezeDelay != null) {
+            mPrefAutoFreezeDelay.setSummary(getAutoFreezeDelayLabel(mManager.getAutoFreezeDelay()));
+        }
     }
 
-    private boolean openSummaryUrl(Preference pref) {
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setData(Uri.parse(pref.getSummary().toString()));
-        startActivity(intent);
-        return true;
+    private String getAutoFreezeDelayLabel(int seconds) {
+        switch (seconds) {
+            case 60:
+                return getString(R.string.settings_delay_one_minute);
+            case 120:
+                return getString(R.string.settings_delay_two_minutes);
+            case 300:
+                return getString(R.string.settings_delay_five_minutes);
+            case 0:
+            default:
+                return getString(R.string.settings_delay_now);
+        }
+    }
+
+    private void updateAutoPauseRows() {
+        boolean visible = mManager.getAutoFreezeServiceEnabled();
+        if (mPrefAutoFreezeDelay != null) {
+            mPrefAutoFreezeDelay.setVisible(visible);
+        }
+        if (mPrefSkipForeground != null) {
+            mPrefSkipForeground.setVisible(visible);
+        }
     }
 
     @Override
@@ -173,10 +241,10 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 }
 
                 // Also needs system alert window permission
-                // because File Shuttle needs to start activities in the background
+                // because moving files between spaces needs to start activities in the background
                 // We cannot do the same notification trick as in initial setup
                 // because it would be too annoying having to click a notification
-                // every time a user tries to use File Shuttle.
+                // every time a user tries to move files.
                 // NOTE: Enabling this permission may mask some bugs with background
                 // activities. Always test with this disabled.
                 hasPermission = ensureSpecialAccessPermission(() -> {
@@ -199,6 +267,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
             return true;
         } else if (preference == mPrefAutoFreezeService) {
             mManager.setAutoFreezeServiceEnabled((boolean) newState);
+            updateAutoPauseRows();
             return true;
         } else if (preference == mPrefAutoFreezeDelay) {
             mManager.setAutoFreezeDelay(Integer.parseInt((String) newState));
@@ -223,9 +292,6 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 return false;
 
             mManager.setSkipForegroundEnabled(true);
-            return true;
-        } else if (preference == mPrefPaymentStub) {
-            mManager.setPaymentStubEnabled((boolean) newState);
             return true;
         } else {
             return false;

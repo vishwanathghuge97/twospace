@@ -1,14 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#F1F9F8</color>
-    <color name="colorAccent">#009688</color>
-    <color name="colorAccentSetupWizard">#FFC107</color>
-    <color name="colorNavigationBar">#E0F2F1</color>
-    <color name="colorNavigationIconTint">@color/colorAccent</color>
-    <color name="colorNavigationIconTintSelected">@color/colorTextPrimary</color>
-    <color name="colorTextPrimary">#333333</color>
-    <color name="colorTextSecondary">#999999</color>
-    <color name="disabledAppBackground">#E0F2F1</color>
-    <color name="selectedAppBackground">#E1E9E8</color>
-    <color name="selectedAndDisabledAppBackground">#CEE1E0</color>
+    <!-- TwoSpace brand tokens (light, v2.1) -->
+    <color name="ts_bg">#F5F6F8</color>
+    <color name="ts_surface">#FFFFFF</color>
+    <color name="ts_surface_alt">#ECEFF3</color>
+    <color name="ts_border">#E3E6EB</color>
+    <color name="ts_text">#171B22</color>
+    <color name="ts_text_secondary">#5B6472</color>
+    <color name="ts_text_tertiary">#8C95A3</color>
+    <color name="ts_primary">#4F46E5</color>
+    <color name="ts_on_primary">#FFFFFF</color>
+    <color name="ts_primary_soft">#ECEBFD</color>
+    <color name="ts_accent">#0F766E</color>
+    <color name="ts_accent_soft">#E3F4F0</color>
+    <color name="ts_selected">#ECEBFD</color>
+    <color name="ts_chip_bg">#E9ECF1</color>
+    <color name="ts_chip_text">#4B5565</color>
+    <color name="ts_danger">#B91C1C</color>
+    <color name="ts_danger_soft">#FCECEC</color>
+    <color name="ts_success">#15803D</color>
+    <color name="ts_warning">#B45309</color>
+    <color name="ts_ink">#111827</color>
+    <color name="ts_ripple">#1F4F46E5</color>
+
+    <!-- Legacy aliases retained for untouched Java/drawables -->
+    <color name="colorPrimary">@color/ts_surface</color>
+    <color name="colorAccent">@color/ts_primary</color>
+    <color name="colorAccentSetupWizard">@color/ts_primary</color>
+    <color name="colorNavigationBar">@color/ts_surface</color>
+    <color name="colorNavigationIconTint">@color/ts_text_secondary</color>
+    <color name="colorNavigationIconTintSelected">@color/ts_primary</color>
+    <color name="colorTextPrimary">@color/ts_text</color>
+    <color name="colorTextSecondary">@color/ts_text_secondary</color>
+    <color name="disabledAppBackground">@color/ts_surface_alt</color>
+    <color name="selectedAppBackground">@color/ts_selected</color>
+    <color name="selectedAndDisabledAppBackground">@color/ts_selected</color>
 </resources>

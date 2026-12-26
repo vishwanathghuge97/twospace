@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContract;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -21,10 +20,11 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
-import com.android.setupwizardlib.SetupWizardLayout;
-import com.android.setupwizardlib.view.NavigationBar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.receivers.ShelterDeviceAdminReceiver;
@@ -83,7 +83,7 @@ public class SetupWizardActivity extends AppCompatActivity {
             finishWithResult(true);
     }
 
-    private<T extends BaseWizardFragment> void switchToFragment(T fragment, boolean reverseAnimation) {
+    private <T extends BaseWizardFragment> void switchToFragment(T fragment, boolean reverseAnimation) {
         getSupportFragmentManager()
                 .beginTransaction()
                 .setCustomAnimations(
@@ -187,18 +187,23 @@ public class SetupWizardActivity extends AppCompatActivity {
     }
 
     // ==== SetupWizard steps ====
-    private static abstract class BaseWizardFragment extends Fragment implements NavigationBar.NavigationBarListener {
+    private static abstract class BaseWizardFragment extends Fragment {
         protected SetupWizardActivity mActivity = null;
-        protected SetupWizardLayout mWizard = null;
+        private boolean mActionHandled = false;
+        private ImageView mLogo = null;
+        private TextView mTitle = null;
+        private TextView mText = null;
+        private View mBullets = null;
+        private TextView[] mBulletViews = null;
+        private CircularProgressIndicator mSpinner = null;
+        private View mFooter = null;
+        private MaterialButton mBack = null;
+        private MaterialButton mNext = null;
 
-        protected abstract int getLayoutResource();
-
-        @Override
         public void onNavigateBack() {
             // For sub-classes to implement
         }
 
-        @Override
         public void onNavigateNext() {
             // For sub-classes to implement
         }
@@ -206,7 +211,7 @@ public class SetupWizardActivity extends AppCompatActivity {
         @Override
         public void onAttach(@NonNull Context context) {
             super.onAttach(context);
-            mActivity = (SetupWizardActivity) getActivity();
+            mActivity = getActivity() instanceof SetupWizardActivity ? (SetupWizardActivity) getActivity() : null;
         }
 
         @Override
@@ -218,231 +223,220 @@ public class SetupWizardActivity extends AppCompatActivity {
         @Nullable
         @Override
         public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-            View view = inflater.inflate(getLayoutResource(), container, false);
-            mWizard = view.findViewById(R.id.wizard);
-            mWizard.getNavigationBar().setNavigationBarListener(this);
-            mWizard.setLayoutBackground(ContextCompat.getDrawable(inflater.getContext(), R.color.colorAccent));
+            View view = inflater.inflate(R.layout.fragment_setup_wizard, container, false);
+            mLogo = view.findViewById(R.id.wizard_logo);
+            mTitle = view.findViewById(R.id.wizard_title);
+            mText = view.findViewById(R.id.wizard_text);
+            mBullets = view.findViewById(R.id.wizard_bullets);
+            mBulletViews = new TextView[]{
+                    view.findViewById(R.id.wizard_bullet_1),
+                    view.findViewById(R.id.wizard_bullet_2),
+                    view.findViewById(R.id.wizard_bullet_3)
+            };
+            mSpinner = view.findViewById(R.id.wizard_spinner);
+            mFooter = view.findViewById(R.id.wizard_footer);
+            mBack = view.findViewById(R.id.wizard_back);
+            mNext = view.findViewById(R.id.wizard_next);
+
+            mBack.setOnClickListener(v -> {
+                if (mActionHandled || !isAdded() || mActivity == null) return;
+                mActionHandled = true;
+                onNavigateBack();
+            });
+            mNext.setOnClickListener(v -> {
+                if (mActionHandled || !isAdded() || mActivity == null) return;
+                mActionHandled = true;
+                onNavigateNext();
+            });
             return view;
         }
 
         @Override
         public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
-            ViewCompat.setOnApplyWindowInsetsListener(mWizard, (v, windowInsets) -> {
+            ViewCompat.setOnApplyWindowInsetsListener(view.findViewById(R.id.wizard_root), (v, windowInsets) -> {
                 Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-
-                mWizard.setDecorPaddingTop(insets.top);
-
-                NavigationBar nav = mWizard.getNavigationBar();
-                ViewGroup.LayoutParams params = nav.getLayoutParams();
-                params.height += insets.bottom;
-
-                nav.setLayoutParams(params);
-
-                nav.setPadding(nav.getPaddingLeft(), nav.getPaddingTop(), nav.getPaddingRight(), insets.bottom);
+                v.setPadding(0, insets.top, 0, insets.bottom);
                 return WindowInsetsCompat.CONSUMED;
             });
+            configure();
+        }
+
+        protected abstract void configure();
+
+        protected void showLogo(boolean shown) {
+            mLogo.setVisibility(shown ? View.VISIBLE : View.GONE);
+        }
+
+        protected void setContent(int titleRes, int bodyRes) {
+            mTitle.setText(titleRes);
+            if (bodyRes == 0) {
+                mText.setVisibility(View.GONE);
+            } else {
+                mText.setVisibility(View.VISIBLE);
+                mText.setText(bodyRes);
+            }
+        }
+
+        protected void setBullets(int[] bulletRes) {
+            if (bulletRes == null || bulletRes.length == 0) {
+                mBullets.setVisibility(View.GONE);
+                return;
+            }
+            mBullets.setVisibility(View.VISIBLE);
+            for (int i = 0; i < mBulletViews.length; i++) {
+                if (i < bulletRes.length) {
+                    mBulletViews[i].setVisibility(View.VISIBLE);
+                    mBulletViews[i].setText(bulletRes[i]);
+                } else {
+                    mBulletViews[i].setVisibility(View.GONE);
+                }
+            }
+        }
+
+        protected void showSpinner(boolean shown) {
+            mSpinner.setVisibility(shown ? View.VISIBLE : View.GONE);
+        }
+
+        protected void showFooter(boolean showBack, boolean showNext) {
+            mFooter.setVisibility(showNext || showBack ? View.VISIBLE : View.GONE);
+            mBack.setVisibility(showBack ? View.VISIBLE : View.GONE);
+            mNext.setVisibility(showNext ? View.VISIBLE : View.GONE);
+        }
+
+        protected void setNextText(int resId) {
+            mNext.setText(resId);
         }
     }
 
-    protected static abstract class TextWizardFragment extends BaseWizardFragment {
-        protected abstract int getTextRes();
+    private static abstract class StepWizardFragment extends BaseWizardFragment {
+        protected abstract int getTitleRes();
+
+        protected abstract int getBodyRes();
+
+        protected abstract int[] getBulletRes();
+
+        protected abstract boolean showBack();
 
         @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            TextView tv = view.findViewById(R.id.setup_wizard_generic_text);
-            tv.setText(getTextRes());
+        protected void configure() {
+            showLogo(true);
+            setContent(getTitleRes(), getBodyRes());
+            setBullets(getBulletRes());
+            showSpinner(false);
+            showFooter(showBack(), true);
+            setNextText(R.string.wizard_set_up);
         }
     }
 
-    public static class WelcomeFragment extends TextWizardFragment {
+    public static class WelcomeFragment extends StepWizardFragment {
         @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
+        protected int getTitleRes() {
+            return R.string.wizard_welcome_title;
         }
 
         @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_welcome_text;
+        protected int getBodyRes() {
+            return R.string.wizard_welcome_body;
+        }
+
+        @Override
+        protected int[] getBulletRes() {
+            return new int[]{
+                    R.string.wizard_bullet_welcome_1,
+                    R.string.wizard_bullet_welcome_2,
+                    R.string.wizard_bullet_welcome_3
+            };
+        }
+
+        @Override
+        protected boolean showBack() {
+            return false;
         }
 
         @Override
         public void onNavigateNext() {
-            super.onNavigateNext();
-            mActivity.switchToFragment(new PermissionsFragment(), false);
-        }
-
-        @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_welcome);
-            mWizard.getNavigationBar().getBackButton().setVisibility(View.GONE);
+            if (mActivity == null) return;
+            mActivity.switchToFragment(new GoodToKnowFragment(), false);
         }
     }
 
-    public static class PermissionsFragment extends TextWizardFragment {
+    public static class GoodToKnowFragment extends StepWizardFragment {
         @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
+        protected int getTitleRes() {
+            return R.string.wizard_good_to_know_title;
         }
 
         @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_permissions_text;
+        protected int getBodyRes() {
+            return 0;
+        }
+
+        @Override
+        protected int[] getBulletRes() {
+            return new int[]{
+                    R.string.wizard_bullet_good_1,
+                    R.string.wizard_bullet_good_2,
+                    R.string.wizard_bullet_good_3
+            };
+        }
+
+        @Override
+        protected boolean showBack() {
+            return true;
         }
 
         @Override
         public void onNavigateBack() {
-            super.onNavigateBack();
+            if (mActivity == null) return;
             mActivity.switchToFragment(new WelcomeFragment(), true);
         }
 
         @Override
         public void onNavigateNext() {
-            super.onNavigateNext();
-            mActivity.switchToFragment(new CompatibilityFragment(), false);
-        }
-
-        @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_permissions);
-        }
-    }
-
-    public static class CompatibilityFragment extends TextWizardFragment {
-        @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
-        }
-
-        @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_compatibility_text;
-        }
-
-        @Override
-        public void onNavigateBack() {
-            super.onNavigateBack();
-            mActivity.switchToFragment(new PermissionsFragment(), true);
-        }
-
-        @Override
-        public void onNavigateNext() {
-            super.onNavigateNext();
-            mActivity.switchToFragment(new ReadyFragment(), false);
-        }
-
-        @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_compatibility);
-        }
-    }
-
-    public static class ReadyFragment extends TextWizardFragment {
-        @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
-        }
-
-        @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_ready_text;
-        }
-
-        @Override
-        public void onNavigateBack() {
-            super.onNavigateBack();
-            mActivity.switchToFragment(new CompatibilityFragment(), true);
-        }
-
-        @Override
-        public void onNavigateNext() {
-            super.onNavigateNext();
+            if (mActivity == null) return;
             mActivity.switchToFragment(new PleaseWaitFragment(), false);
             mActivity.setupProfile();
         }
+    }
 
+    public static class PleaseWaitFragment extends BaseWizardFragment {
         @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_ready);
+        protected void configure() {
+            showLogo(false);
+            setContent(R.string.wizard_please_wait_title, R.string.wizard_please_wait_body);
+            setBullets(null);
+            showSpinner(true);
+            showFooter(false, false);
         }
     }
 
-    public static class PleaseWaitFragment extends TextWizardFragment {
+    public static class ActionRequiredFragment extends BaseWizardFragment {
         @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
-        }
-
-        @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_please_wait_text;
-        }
-
-        @Override
-        public void onAttach(@NonNull Context context) {
-            super.onAttach(context);
-        }
-
-        @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_please_wait);
-            mWizard.setProgressBarColor(view.getContext().getColorStateList(R.color.setup_wizard_progress_bar));
-            mWizard.setProgressBarShown(true);
-            mWizard.getNavigationBar().getBackButton().setVisibility(View.GONE);
-            mWizard.getNavigationBar().getNextButton().setVisibility(View.GONE);
+        protected void configure() {
+            showLogo(false);
+            setContent(R.string.wizard_action_required_title, R.string.wizard_action_required_body);
+            setBullets(null);
+            showSpinner(true);
+            showFooter(false, false);
         }
     }
 
-    public static class ActionRequiredFragment extends TextWizardFragment {
+    public static class FailedFragment extends BaseWizardFragment {
         @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
-        }
-
-        @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_action_required_text;
-        }
-
-        @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_action_required);
-            mWizard.setProgressBarColor(view.getContext().getColorStateList(R.color.setup_wizard_progress_bar));
-            mWizard.setProgressBarShown(true);
-            mWizard.getNavigationBar().getBackButton().setVisibility(View.GONE);
-            mWizard.getNavigationBar().getNextButton().setVisibility(View.GONE);
-        }
-    }
-
-    public static class FailedFragment extends TextWizardFragment {
-        @Override
-        protected int getLayoutResource() {
-            return R.layout.fragment_setup_wizard_generic_text;
-        }
-
-        @Override
-        protected int getTextRes() {
-            return R.string.setup_wizard_failed_text;
+        protected void configure() {
+            showLogo(false);
+            setContent(R.string.wizard_failed_title, R.string.wizard_failed_body);
+            setBullets(null);
+            showSpinner(false);
+            showFooter(false, true);
+            setNextText(R.string.wizard_exit);
         }
 
         @Override
         public void onNavigateNext() {
-            super.onNavigateNext();
+            if (mActivity == null) return;
             mActivity.finishWithResult(false);
-        }
-
-        @Override
-        public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-            super.onViewCreated(view, savedInstanceState);
-            mWizard.setHeaderText(R.string.setup_wizard_failed);
-            mWizard.getNavigationBar().getBackButton().setVisibility(View.GONE);
         }
     }
 }

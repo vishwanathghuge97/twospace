@@ -471,10 +471,9 @@ public class DummyActivity extends Activity {
             Utility.transferIntentToProfile(this, intent);
             String packageName = getIntent().getStringExtra("packageName");
             intent.putExtra("packageName", packageName);
+            // Auto-pause covers every app opened from TwoSpace when the setting is on
             intent.putExtra("shouldFreeze",
-                    SettingsManager.getInstance().getAutoFreezeServiceEnabled() &&
-                            LocalStorageManager.getInstance()
-                                .stringListContains(LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE, packageName));
+                    SettingsManager.getInstance().getAutoFreezeServiceEnabled());
             if (getIntent().hasExtra("linkedPackages")) {
                 // Multiple apps should be unfrozen here
                 String[] packages = getIntent().getStringExtra("linkedPackages").split(",");
@@ -482,10 +481,7 @@ public class DummyActivity extends Activity {
 
                 for (int i = 0; i < packages.length; i++) {
                     // Apps in linkedPackages may also need to be auto-frozen
-                    // thus, we loop through them and fetch the settings
-                    packagesShouldFreeze[i] = SettingsManager.getInstance().getAutoFreezeServiceEnabled() &&
-                            LocalStorageManager.getInstance()
-                                    .stringListContains(LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE, packages[i]);
+                    packagesShouldFreeze[i] = SettingsManager.getInstance().getAutoFreezeServiceEnabled();
                 }
                 intent.putExtra("linkedPackages", packages);
                 intent.putExtra("linkedPackagesShouldFreeze", packagesShouldFreeze);
@@ -544,13 +540,11 @@ public class DummyActivity extends Activity {
     private void actionPublicFreezeAll() {
         // For now we only support freezing apps in work profile
         // so forward this to DummyActivity in work profile
-        // after loading the full list to freeze
+        // to pause the apps opened from TwoSpace in this session
         if (!mIsProfileOwner) {
             Intent intent = new Intent(FREEZE_ALL_IN_LIST);
             Utility.transferIntentToProfile(this, intent);
-            String[] list = LocalStorageManager.getInstance()
-                    .getStringList(LocalStorageManager.PREF_AUTO_FREEZE_LIST_WORK_PROFILE);
-            intent.putExtra("list", list);
+            intent.putExtra("pending", true);
             startActivity(intent);
             finish();
         } else {
@@ -560,12 +554,17 @@ public class DummyActivity extends Activity {
 
     private void actionFreezeAllInList() {
         if (mIsProfileOwner) {
-            String[] list = getIntent().getStringArrayExtra("list");
-            for (String pkg : list) {
-                mPolicyManager.setApplicationHidden(
-                        new ComponentName(this, ShelterDeviceAdminReceiver.class),
-                        pkg, true);
+            String[] list = getIntent().getBooleanExtra("pending", false)
+                    ? FreezeService.getPendingApps()
+                    : getIntent().getStringArrayExtra("list");
+            if (list != null) {
+                for (String pkg : list) {
+                    mPolicyManager.setApplicationHidden(
+                            new ComponentName(this, ShelterDeviceAdminReceiver.class),
+                            pkg, true);
+                }
             }
+            FreezeService.clearPendingApps();
             stopService(new Intent(this, FreezeService.class)); // Stop the auto-freeze service
             Toast.makeText(this, R.string.freeze_all_success, Toast.LENGTH_SHORT).show();
             finish();

@@ -1,33 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent">
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ts_bg">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/settings_appbar"
         android:fitsSystemWindows="true"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:background="@color/ts_bg"
+        app:elevation="0dp"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <androidx.appcompat.widget.Toolbar
+        <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/settings_toolbar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="?attr/actionBarSize"
             android:theme="@style/ToolbarTheme"
-            app:layout_scrollFlags="scroll|enterAlways"
-            app:popupTheme="@style/ThemeOverlay.AppCompat.Light" />
+            app:title="@string/settings_title"
+            app:titleTextAppearance="@style/TextAppearance.TS.Title"
+            app:navigationIcon="@drawable/ic_arrow_back_24"
+            app:navigationIconTint="@color/ts_text" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <fragment
+    <View
+        android:id="@+id/settings_top_border"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:background="@color/ts_border"
+        app:layout_constraintTop_toBottomOf="@id/settings_appbar"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <androidx.fragment.app.FragmentContainerView
         android:name="net.typeblog.shelter.ui.SettingsFragment"
         android:tag="net.typeblog.shelter.ui.SettingsFragment"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintTop_toBottomOf="@id/settings_appbar"
+        app:layout_constraintTop_toBottomOf="@id/settings_top_border"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintBottom_toBottomOf="parent" />

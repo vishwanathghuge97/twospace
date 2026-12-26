@@ -6,6 +6,8 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.google.android.material.appbar.MaterialToolbar;
+
 import net.typeblog.shelter.R;
 
 public class SettingsActivity extends AppCompatActivity {
@@ -14,8 +16,8 @@ public class SettingsActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
-        setSupportActionBar(findViewById(R.id.settings_toolbar));
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        MaterialToolbar toolbar = findViewById(R.id.settings_toolbar);
+        toolbar.setNavigationOnClickListener(v -> finish());
     }
 
     @Override

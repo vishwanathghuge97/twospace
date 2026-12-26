@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_check_updates_title">Check for updates</string>
+
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_version_line">Version %1$s · %2$s</string>
+    <string name="update_notes">What\'s new</string>
+    <string name="update_download">Update</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_ok">OK</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_download_progress">Downloading update… %1$d%%</string>
+    <string name="update_verifying">Checking the update…</string>
+    <string name="update_installing">Preparing the update…</string>
+
+    <string name="update_permission_title">Allow installing updates</string>
+    <string name="update_permission_body">Android needs permission to install a new version of TwoSpace. Turn on \"Allow installation of unknown apps\" for TwoSpace in Settings.</string>
+    <string name="update_open_settings">Open settings</string>
+
+    <string name="update_network_error">Could\'t check for updates. Check your internet and try again.</string>
+    <string name="update_download_error">Couldn\'t download the update. Check your internet and try again.</string>
+    <string name="update_download_error_later">Couldn\'t download the update. Please try again later.</string>
+    <string name="update_check_error">Could\'t check for updates. Please try again.</string>
+    <string name="update_unsafe_retry">Couldn\'t check for updates safely. Please try again.</string>
+    <string name="update_signature_error">Couldn\'t check for updates safely. Please try again later.</string>
+    <string name="update_not_set_up">Updates aren\'t set up correctly. Please try again later.</string>
+    <string name="update_not_available_here">Updates are only available in the installed app.</string>
+    <string name="update_verify_download_error">The update didn\'t download correctly. Please try again.</string>
+    <string name="update_verify_wrong_app">This update isn\'t for this app. Please try again later.</string>
+    <string name="update_verify_wrong_signer">This update isn\'t from the same maker as your app, so it wasn\'t installed.</string>
+    <string name="update_install_failed">Android couldn\'t install the update. Please try again.</string>
+
+    <string name="update_finish_title">Finish updating TwoSpace</string>
+    <string name="update_finish_body">Tap to confirm the update with Android.</string>
+
+    <string name="update_metered_title">Use mobile data?</string>
+    <string name="update_metered_body">The update is %1$s. Download it over mobile data?</string>
+</resources>

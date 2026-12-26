@@ -48,6 +48,14 @@ public class FreezeService extends Service {
         return sAppToFreeze.size() > 0;
     }
 
+    public static synchronized String[] getPendingApps() {
+        return sAppToFreeze.toArray(new String[0]);
+    }
+
+    public static synchronized void clearPendingApps() {
+        sAppToFreeze.clear();
+    }
+
     // An app being inactive for this amount of time will be frozen
     private static final long APP_INACTIVE_TIMEOUT = 1000;
 

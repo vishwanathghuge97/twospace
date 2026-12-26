@@ -5,36 +5,31 @@
         android:id="@+id/main_menu_search"
         android:icon="@drawable/ic_search_tinted_24dp"
         android:title="@string/search"
-        app:showAsAction="always|collapseActionView"
-        app:actionViewClass="androidx.appcompat.widget.SearchView" />
-
-    <item
-        android:id="@+id/main_menu_freeze_all"
-        android:icon="@drawable/ic_freeze_tinted"
-        android:title="@string/freeze_all"
-        app:showAsAction="ifRoom" />
+        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:showAsAction="always|collapseActionView" />
 
     <item
         android:id="@+id/main_menu_settings"
         android:icon="@drawable/ic_settings_tinted_24dp"
         android:title="@string/settings"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
 
     <item
-        android:id="@+id/main_menu_create_freeze_all_shortcut"
-        android:title="@string/create_freeze_all_shortcut" />
+        android:id="@+id/menu_pause_all"
+        android:title="@string/menu_pause_all"
+        android:visible="false"
+        app:showAsAction="never" />
 
     <item
-        android:id="@+id/main_menu_install_app_to_profile"
-        android:title="@string/install_app_to_profile" />
+        android:id="@+id/menu_install_in_work"
+        android:title="@string/menu_install_in_work"
+        android:visible="false"
+        app:showAsAction="never" />
 
     <item
-        android:id="@+id/main_menu_documents_ui"
-        android:title="@string/documents_ui" />
-
-    <item
-        android:id="@+id/main_menu_show_all"
-        android:title="@string/show_all"
+        android:id="@+id/menu_show_system"
         android:checkable="true"
-        android:checked="false" />
+        android:checked="false"
+        android:title="@string/menu_show_system"
+        app:showAsAction="never" />
 </menu>

@@ -1,10 +1,12 @@
 package net.typeblog.shelter.ui;
 
 import android.app.admin.DevicePolicyManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.ServiceConnection;
-import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -12,6 +14,7 @@ import android.os.RemoteException;
 import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -19,9 +22,14 @@ import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SearchView;
+import androidx.appcompat.widget.Toolbar;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
@@ -41,8 +49,8 @@ import net.typeblog.shelter.util.UriForwardProxy;
 import net.typeblog.shelter.util.Utility;
 
 public class MainActivity extends AppCompatActivity {
-    public static final String BROADCAST_CONTEXT_MENU_CLOSED = "net.typeblog.shelter.broadcast.CONTEXT_MENU_CLOSED";
     public static final String BROADCAST_SEARCH_FILTER_CHANGED = "net.typeblog.shelter.broadcast.SEARCH_FILTER_CHANGED";
+    public static final String BROADCAST_CLEAR_SEARCH = "net.typeblog.shelter.broadcast.CLEAR_SEARCH";
 
     private final ActivityResultLauncher<Void> mStartSetup =
             registerForActivityResult(new SetupWizardActivity.SetupWizardContract(), this::setupWizardCb);
@@ -72,6 +80,40 @@ public class MainActivity extends AppCompatActivity {
     // Show all applications or not
     // default to false
     boolean mShowAll = false;
+
+    private ViewPager2 mPager;
+    private int mCountPersonal = -1, mCountWork = -1;
+    private int mWorkPausableCount = 0;
+
+    private final BroadcastReceiver mClearSearchReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            Toolbar toolbar = findViewById(R.id.main_toolbar);
+            if (toolbar == null) return;
+            MenuItem item = toolbar.getMenu().findItem(R.id.main_menu_search);
+            if (item == null) return;
+            item.collapseActionView();
+            View actionView = item.getActionView();
+            if (actionView instanceof SearchView) {
+                // setQuery triggers onQueryTextChange(""), which broadcasts an empty
+                // search filter to the fragments, and never broadcasts CLEAR_SEARCH.
+                ((SearchView) actionView).setQuery("", false);
+            }
+        }
+    };
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        LocalBroadcastManager.getInstance(this)
+                .registerReceiver(mClearSearchReceiver, new IntentFilter(BROADCAST_CLEAR_SEARCH));
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        LocalBroadcastManager.getInstance(this).unregisterReceiver(mClearSearchReceiver);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -204,6 +246,7 @@ public class MainActivity extends AppCompatActivity {
         // Finally we can build the view
         // Find all the views
         ViewPager2 pager = findViewById(R.id.main_pager);
+        mPager = pager;
         BottomNavigationView nav = findViewById(R.id.main_bottom_navigation);
 
         // Initialize the ViewPager and the tab
@@ -234,6 +277,8 @@ public class MainActivity extends AppCompatActivity {
                         R.id.bottom_navigation_work
                 };
                 nav.setSelectedItemId(menuIds[position]);
+                updateToolbar(position);
+                invalidateOptionsMenu();
             }
         });
         nav.setOnItemSelectedListener((MenuItem item) -> {
@@ -245,6 +290,46 @@ public class MainActivity extends AppCompatActivity {
             }
             return true;
         });
+        ViewCompat.setOnApplyWindowInsetsListener(nav, (v, insets) -> {
+            Insets navigationBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), navigationBars.bottom);
+            return insets;
+        });
+        updateToolbar(pager.getCurrentItem());
+    }
+
+    private void updateToolbar(int position) {
+        ActionBar ab = getSupportActionBar();
+        if (ab == null) return;
+        ab.setTitle(position == 0 ? R.string.fragment_profile_main : R.string.fragment_profile_work);
+        int count = position == 0 ? mCountPersonal : mCountWork;
+        if (count >= 0) {
+            ab.setSubtitle(getResources().getQuantityString(R.plurals.main_apps_count, count, count));
+        } else {
+            ab.setSubtitle(null);
+        }
+    }
+
+    void onAppCount(boolean isRemote, int count) {
+        if (isRemote) {
+            mCountWork = count;
+        } else {
+            mCountPersonal = count;
+        }
+        if (mPager != null && ((mPager.getCurrentItem() == 1) == isRemote)) {
+            updateToolbar(mPager.getCurrentItem());
+        }
+    }
+
+    void selectTab(boolean work) {
+        if (mPager != null) {
+            mPager.setCurrentItem(work ? 1 : 0, true);
+        }
+    }
+
+    void onWorkPausableCount(int count) {
+        mWorkPausableCount = count;
+        invalidateOptionsMenu();
     }
 
     // Get the service on the other side
@@ -361,6 +446,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Initialize the search button
         SearchView searchView = (SearchView) menu.findItem(R.id.main_menu_search).getActionView();
+        searchView.setQueryHint(getString(R.string.search));
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
             public boolean onQueryTextSubmit(String query) {
@@ -380,41 +466,37 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    public void onContextMenuClosed(Menu menu) {
-        super.onContextMenuClosed(menu);
-        LocalBroadcastManager.getInstance(this)
-                .sendBroadcast(new Intent(BROADCAST_CONTEXT_MENU_CLOSED));
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean workTab = mPager != null && mPager.getCurrentItem() == 1;
+        MenuItem pauseAll = menu.findItem(R.id.menu_pause_all);
+        MenuItem installInWork = menu.findItem(R.id.menu_install_in_work);
+        if (pauseAll != null) {
+            pauseAll.setVisible(workTab && mWorkPausableCount > 0);
+        }
+        if (installInWork != null) {
+            installInWork.setVisible(workTab);
+        }
+        return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
-        if (itemId == R.id.main_menu_freeze_all) {
-            // This is the same as clicking on the batch freeze shortcut
-            // so we just forward the request to DummyActivity
-            Intent intent = new Intent(DummyActivity.PUBLIC_FREEZE_ALL);
-            intent.setComponent(new ComponentName(this, DummyActivity.class));
-            startActivity(intent);
-            return true;
-        } else if (itemId == R.id.main_menu_settings) {
+        if (itemId == R.id.main_menu_settings) {
             Intent settingsIntent = new Intent(this, SettingsActivity.class);
             Bundle extras = new Bundle();
             extras.putBinder("profile_service", mServiceWork.asBinder());
             settingsIntent.putExtra("extras", extras);
             startActivity(settingsIntent);
             return true;
-        } else if (itemId == R.id.main_menu_create_freeze_all_shortcut) {
-            Intent launchIntent = new Intent(DummyActivity.PUBLIC_FREEZE_ALL);
-            launchIntent.setComponent(new ComponentName(this, DummyActivity.class));
-            launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            Utility.createLauncherShortcut(this, launchIntent,
-                    Icon.createWithResource(this, R.mipmap.ic_freeze),
-                    "shelter-freeze-all", getString(R.string.freeze_all_shortcut));
+        } else if (itemId == R.id.menu_pause_all) {
+            LocalBroadcastManager.getInstance(this)
+                    .sendBroadcast(new Intent(AppListFragment.BROADCAST_PAUSE_ALL));
             return true;
-        } else if (itemId == R.id.main_menu_install_app_to_profile) {
+        } else if (itemId == R.id.menu_install_in_work) {
             mSelectApk.launch(null);
             return true;
-        } else if (itemId == R.id.main_menu_show_all) {
+        } else if (itemId == R.id.menu_show_system) {
             Runnable update = () -> {
                 mShowAll = !item.isChecked();
                 item.setChecked(mShowAll);
@@ -432,11 +514,6 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 update.run();
             }
-            return true;
-        } else if (itemId == R.id.main_menu_documents_ui) {
-            Intent documentsUiIntent = new Intent(Intent.ACTION_VIEW);
-            documentsUiIntent.setDataAndType(null, "vnd.android.document/root");
-            startActivity(documentsUiIntent);
             return true;
         } else {
             return super.onOptionsItemSelected(item);
