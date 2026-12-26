@@ -17,8 +17,6 @@
     <string name="unfreeze_app">Huỷ đóng băng</string>
     <string name="allow_cross_profile_widgets">Cho phép tiện ích trong Hồ sơ chính</string>
     <string name="install_app_to_profile_success">Đã hoàn thành cài đặt ứng dụng trong hồ sơ công việc.</string>
-    <string name="show_all_warning">Việc điều khiển các ứng dụng bị ẩn khỏi danh sách có thể sẽ gây ra dừng đột ngột và nhiều hành vi không mong đợi. Tuy nhiên, tính năng này có thể hữu ích khi các bản ROM có lỗi do hãng tuỳ biến không bật tất cả các ứng dụng hệ thống cần thiết trong hồ sơ công việc theo mặc định. Nếu bạn tiếp tục, bạn tự chịu trách nhiệm.</string>
-    <string name="first_run_alert_continue">Tiếp tục</string>
     <string name="device_admin_desc">Dịch vụ cô lập ứng dụng</string>
     <string name="device_admin_explanation">TwoSpace cần trở thành Quản trị viên thiết bị để thực hiện các công việc cô lập của nó.</string>
     <string name="setup_wizard_permissions">Một lời về các quyền</string>
@@ -34,8 +32,6 @@
     <string name="service_auto_freeze_title">Đang chờ tự động đóng băng</string>
     <string name="service_auto_freeze_now">Đóng băng ngay</string>
     <string name="app_installing">Đang cài đặt…</string>
-    <string name="fragment_profile_main">Chính</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Đã đóng băng] %s</string>
     <string name="batch_operation">Hoạt động hàng loạt</string>
     <string name="clone_to_work_profile">Nhân bản vào TwoSpace (Hồ sơ công việc)</string>
@@ -51,11 +47,9 @@
     <string name="create_freeze_all_shortcut">Tạo lối tắt Đóng băng hàng loạt</string>
     <string name="freeze_all_shortcut">Đóng băng</string>
     <string name="install_app_to_profile">Cài đặt APK vào TwoSpace</string>
-    <string name="show_all">Hiện tất cả ứng dụng</string>
     <string name="documents_ui">Mở giao diện Tài liệu</string>
     <string name="settings">Cài đặt</string>
     <string name="settings_interaction">Tương tác</string>
-    <string name="first_run_alert_cancel">Tạm biệt</string>
     <string name="setup_wizard_welcome">Chào mừng đến TwoSpace</string>
     <string name="setup_wizard_welcome_text">TwoSpace là một ứng dụng giúp bạn chạy các ứng dụng khác trong một hồ sơ được cô lập. Nó làm vậy bằng cách sử dụng tính năng <b>Hồ sơ công việc</b> của Android.
 \n

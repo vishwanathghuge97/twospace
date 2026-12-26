@@ -296,7 +296,7 @@ public class AppListFragment extends BaseFragment {
                         updateWorkPausableCount();
                     });
                 }
-            }, ((MainActivity) getActivity()).mShowAll);
+            });
         } catch (RemoteException e) {
             // Just... do nothing for now
         }

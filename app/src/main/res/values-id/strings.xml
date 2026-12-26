@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Selamat tinggal</string>
-    <string name="first_run_alert_continue">Lanjutkan</string>
     <string name="device_admin_explanation">TwoSpace harus menjadi Admin Perangkat untuk melakukan tugas isolasinya.</string>
     <string name="device_admin_desc">Layanan Isolasi Aplikasi</string>
     <string name="setup_wizard_welcome">Selamat datang di TwoSpace</string>
@@ -24,7 +22,6 @@
     <string name="freeze_all_shortcut">Bekukan</string>
     <string name="install_app_to_profile">Pasang APK ke TwoSpace</string>
     <string name="install_app_to_profile_success">Penginstalan aplikasi selesai di profil kerja.</string>
-    <string name="show_all">Lihat Semua Aplikasi</string>
     <string name="setup_wizard_compatibility">Kesesuaian</string>
     <string name="setup_wizard_ready">Siap?</string>
     <string name="setup_wizard_please_wait">Silakan tunggu. . .</string>
@@ -45,8 +42,6 @@
     <string name="service_auto_freeze_desc">TwoSpace akan membekukan aplikasi secara otomatis yang diluncurkan dari \"Cairan &amp; Luncurkan\" pada acara penguncian layar berikutnya.</string>
     <string name="service_auto_freeze_now">Bekukan Sekarang</string>
     <string name="app_installing">Memasang...</string>
-    <string name="fragment_profile_main">Utama</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Bekukan] %s</string>
     <string name="batch_operation">Kelompok operasi</string>
     <string name="clone_to_work_profile">Salin ke TwoSpace (Profil Kerja)</string>
@@ -102,7 +97,6 @@
 \nJika tidak, jika Anda tidak membatalkan penyiapan secara manual, maka penyebab kegagalan biasanya karena sistem yang banyak dimodifikasi, atau konflik antara TwoSpace dan pengelola Work Profile lainnya. Sayangnya, tidak banyak yang bisa kami lakukan terkait hal ini.
 \n
 \nKlik \"Selanjutnya\" untuk keluar.</string>
-    <string name="show_all_warning">Memanipulasi aplikasi yang disembunyikan dari daftar dapat menyebabkan crash dan segala macam perilaku tak terduga. Namun, fitur ini dapat berguna saat ROM yang disesuaikan dengan vendor tidak mengaktifkan semua aplikasi sistem yang diperlukan di profil kerja secara default. Jika Anda melanjutkan, Anda sendirian.</string>
     <string name="settings_cross_profile_file_chooser_desc">Saat diaktifkan, Anda akan dapat menelusuri/melihat/memilih/menyalin file di TwoSpace dari profil utama dan sebaliknya, HANYA melalui UI Dokumen (bernama File atau Dokumen di peluncur Anda) atau aplikasi dengan dukungan UI Dokumen (mereka hanya mendapatkan akses sementara ke file yang Anda pilih di Documents UI), sementara masih berkaitan dengan isolasi sistem file.</string>
     <string name="settings_dont_freeze_foreground_desc">JANGAN membekukan aplikasi latar depan (dengan aktivitas yang terlihat) saat Anda mengunci layar. Ini dapat berguna untuk aplikasi seperti pemutar musik, tetapi Anda harus membekukannya secara manual melalui \"Pintasan Pembekuan Batch\" setelahnya.</string>
     <string name="work_mode_disabled">Sepertinya Anda telah menonaktifkan Mode Kerja saat memulai TwoSpace. Jika Anda telah mengaktifkannya sekarang, harap mulai kembali TwoSpace.</string>

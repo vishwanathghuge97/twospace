@@ -4,7 +4,6 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,10 +18,9 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.preference.CheckBoxPreference;
-import androidx.preference.DropDownPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.SwitchPreferenceCompat;
 
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.services.IShelterService;
@@ -48,12 +46,12 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     private SettingsManager mManager = SettingsManager.getInstance();
     private IShelterService mServiceWork = null;
 
-    private CheckBoxPreference mPrefCrossProfileFileChooser = null;
-    private CheckBoxPreference mPrefBlockContactsSearching = null;
-    private CheckBoxPreference mPrefAutoFreezeService = null;
-    private CheckBoxPreference mPrefSkipForeground = null;
+    private SwitchPreferenceCompat mPrefCrossProfileFileChooser = null;
+    private SwitchPreferenceCompat mPrefBlockContactsSearching = null;
+    private SwitchPreferenceCompat mPrefAutoFreezeService = null;
+    private SwitchPreferenceCompat mPrefSkipForeground = null;
 
-    private DropDownPreference mPrefAutoFreezeDelay = null;
+    private ValuePreference mPrefAutoFreezeDelay = null;
 
     private UpdateController mUpdateController = null;
 
@@ -61,8 +59,6 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         view.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.ts_bg));
-        setDivider(new ColorDrawable(ContextCompat.getColor(requireContext(), R.color.ts_border)));
-        setDividerHeight(1);
         ViewCompat.setOnApplyWindowInsetsListener(view.findViewById(androidx.preference.R.id.recycler_view), (v, windowInsets) -> {
             Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPaddingRelative(0, 0, 0, insets.bottom);
@@ -77,10 +73,10 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 ((Bundle) getActivity().getIntent().getParcelableExtra("extras")).getBinder("profile_service"));
 
         // Set the displayed version
-        Preference prefVersion = findPreference(SETTINGS_VERSION);
+        ValuePreference prefVersion = findPreference(SETTINGS_VERSION);
         if (prefVersion != null) {
             try {
-                prefVersion.setSummary(
+                prefVersion.setValue(
                         getContext().getPackageManager().getPackageInfo(
                                 getContext().getPackageName(), 0).versionName);
             } catch (PackageManager.NameNotFoundException e) {
@@ -129,9 +125,10 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
         }
         mPrefAutoFreezeDelay = findPreference(SETTINGS_AUTO_FREEZE_DELAY);
         if (mPrefAutoFreezeDelay != null) {
-            mPrefAutoFreezeDelay.setOnPreferenceChangeListener(this);
-            mPrefAutoFreezeDelay.setEntries(Arrays.stream(AUTO_FREEZE_DELAY_SECONDS).mapToObj(this::getAutoFreezeDelayLabel).toArray(String[]::new));
-            mPrefAutoFreezeDelay.setEntryValues(Arrays.stream(AUTO_FREEZE_DELAY_SECONDS).mapToObj(String::valueOf).toArray(String[]::new));
+            mPrefAutoFreezeDelay.setOnPreferenceClickListener(pref -> {
+                showAutoFreezeDelayDialog();
+                return true;
+            });
         }
         updateAutoFreezeDelay();
         mPrefSkipForeground = findPreference(SETTINGS_SKIP_FOREGROUND);
@@ -189,8 +186,31 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
 
     private void updateAutoFreezeDelay() {
         if (mPrefAutoFreezeDelay != null) {
-            mPrefAutoFreezeDelay.setSummary(getAutoFreezeDelayLabel(mManager.getAutoFreezeDelay()));
+            mPrefAutoFreezeDelay.setSummary(R.string.settings_auto_freeze_delay_summary);
+            mPrefAutoFreezeDelay.setValue(getAutoFreezeDelayLabel(mManager.getAutoFreezeDelay()));
         }
+    }
+
+    private void showAutoFreezeDelayDialog() {
+        String[] labels = Arrays.stream(AUTO_FREEZE_DELAY_SECONDS)
+                .mapToObj(this::getAutoFreezeDelayLabel).toArray(String[]::new);
+        int current = mManager.getAutoFreezeDelay();
+        int checked = 0;
+        for (int i = 0; i < AUTO_FREEZE_DELAY_SECONDS.length; i++) {
+            if (AUTO_FREEZE_DELAY_SECONDS[i] == current) {
+                checked = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.settings_auto_freeze_delay_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    mManager.setAutoFreezeDelay(AUTO_FREEZE_DELAY_SECONDS[which]);
+                    updateAutoFreezeDelay();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private String getAutoFreezeDelayLabel(int seconds) {
@@ -268,10 +288,6 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
         } else if (preference == mPrefAutoFreezeService) {
             mManager.setAutoFreezeServiceEnabled((boolean) newState);
             updateAutoPauseRows();
-            return true;
-        } else if (preference == mPrefAutoFreezeDelay) {
-            mManager.setAutoFreezeDelay(Integer.parseInt((String) newState));
-            updateAutoFreezeDelay();
             return true;
         } else if (preference == mPrefSkipForeground) {
             boolean enabled = (boolean) newState;

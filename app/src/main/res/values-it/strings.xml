@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Ciao</string>
-    <string name="first_run_alert_continue">Continua</string>
     <string name="device_admin_desc">Servizio di isolazione app</string>
     <string name="device_admin_explanation">TwoSpace ha bisogno di diventare amministratore del dispositivo per eseguire l\'isolamento delle app.</string>
     <string name="notifications_important">Notifiche importanti</string>
@@ -12,8 +10,6 @@
     <string name="service_auto_freeze_title">Congelamento automatico in attesa</string>
     <string name="service_auto_freeze_now">Congela adesso</string>
     <string name="app_installing">Installazione...</string>
-    <string name="fragment_profile_main">Pagina principale</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="clone_to_work_profile">Clona in TwoSpace (Profilo di Lavoro)</string>
     <string name="clone_to_main_profile">Clona nel Profilo principale</string>
     <string name="uninstall_app">Disinstalla</string>
@@ -26,7 +22,6 @@
     <string name="search">Cerca</string>
     <string name="freeze_all">Congela in massa</string>
     <string name="freeze_all_shortcut">Congela</string>
-    <string name="show_all">Mostra tutte le app</string>
     <string name="settings">Impostazioni</string>
     <string name="documents_ui">Apri interfaccia dei documenti</string>
     <string name="settings_interaction">Interazione</string>
@@ -55,7 +50,6 @@
     <string name="launch_app_fail">Non è possibile avviare l\'app %s perché non ha alcuna interfaccia utente.</string>
     <string name="request_system_alert">TwoSpace ha bisogno di <b>Disegnare sopra le altre applicazioni</b> per far funzionare lo Shuttle dei file correttamente. Attiva <b>ENTRAMBE</b> le app di TwoSpace (Personale / Lavorativo) mostrate nella finestra dopo aver premuto \"Ok\". Questa autorizzazione è usata per avviare i servizi dello Shuttle dei file in secondo piano.</string>
     <string name="continue_anyway">Continua comunque</string>
-    <string name="show_all_warning">Manipolare le app nascoste dalla lista può causare crash e ogni tipo di comportamento inaspettato. Tuttavia, questa funzionalità può essere utile quando le ROM personalizzate in modo errato non attivano in modo predefinito tutte le app di sistema necessarie nel profilo lavorativo. Se continui, ti assumi la responsabilità delle tue azioni.</string>
     <string name="provision_finished">Configurazione di TwoSpace completata. TwoSpace verrà riavviato. Se TwoSpace non si avvia automaticamente, riaprilo a mano.</string>
     <string name="miui_cannot_clone">La clonazione di app non di sistema su un altro profilo attualmente non è possibile su MIUI. Si prega di clonare il negozio delle app (es. <b>Play Store</b>) nell\'altro profilo e poi installarle da lì.</string>
     <string name="service_auto_freeze_desc">TwoSpace congelerà automaticamente le app avviate da \"Scongela e avvia\" al prossimo blocco schermo.</string>

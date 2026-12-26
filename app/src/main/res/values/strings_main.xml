@@ -6,8 +6,8 @@
     </plurals>
 
     <string name="main_loading">Loading apps…</string>
-    <string name="main_empty_work_title">No apps in Work yet</string>
-    <string name="main_empty_work_body">Open Personal and tap an app to add it to Work.</string>
+    <string name="main_empty_work_title">No apps in Second space yet</string>
+    <string name="main_empty_work_body">Open Personal and tap an app to add it to Second space.</string>
     <string name="main_empty_work_action">Go to Personal</string>
     <string name="main_empty_title">No apps to show</string>
     <string name="main_empty_body">Apps installed in this profile will appear here.</string>
@@ -20,25 +20,24 @@
     <string name="sheet_pause">Pause app</string>
     <string name="sheet_resume">Resume app</string>
     <string name="sheet_pause_caption">Stops the app until you open it again.</string>
-    <string name="sheet_add_to_work">Add to Work</string>
+    <string name="sheet_add_to_work">Add to Second space</string>
     <string name="sheet_add_to_personal">Add to Personal</string>
     <string name="sheet_create_shortcut">Add home screen shortcut</string>
     <string name="sheet_more_options">More options</string>
     <string name="sheet_allow_widgets">Allow widgets in Personal</string>
     <string name="sheet_allow_widgets_caption">Show this app\'s widgets on your Personal home screen.</string>
-    <string name="sheet_allow_interaction">Allow cross-profile interaction</string>
+    <string name="sheet_allow_interaction">Open its copy in the other space</string>
     <string name="sheet_allow_interaction_caption">Lets this app open its copy in the other space.</string>
-    <string name="sheet_caption_work_paused">Work · Paused</string>
+    <string name="sheet_caption_work_paused">Second space · Paused</string>
     <string name="sheet_uninstall">Uninstall</string>
 
     <string name="menu_pause_all">Pause all apps</string>
-    <string name="menu_install_in_work">Install app in Work</string>
-    <string name="menu_show_system">Show system apps</string>
+    <string name="menu_install_in_work">Install app in Second space</string>
 
     <string name="toast_paused">%s paused</string>
     <string name="toast_resumed">%s resumed</string>
-    <string name="toast_all_paused">All Work apps paused</string>
-    <string name="toast_added_to_work">Added %s to Work</string>
+    <string name="toast_all_paused">All Second space apps paused</string>
+    <string name="toast_added_to_work">Added %s to Second space</string>
     <string name="toast_added_to_personal">Added %s to Personal</string>
     <string name="toast_uninstalled">%s uninstalled</string>
     <string name="toast_cannot_add">Can\'t add system apps to the other space.</string>

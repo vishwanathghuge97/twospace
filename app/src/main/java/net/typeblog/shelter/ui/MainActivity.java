@@ -23,7 +23,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
@@ -77,9 +76,6 @@ public class MainActivity extends AppCompatActivity {
     private IShelterService mServiceMain = null;
     private IShelterService mServiceWork = null;
 
-    // Show all applications or not
-    // default to false
-    boolean mShowAll = false;
 
     private ViewPager2 mPager;
     private int mCountPersonal = -1, mCountWork = -1;
@@ -495,25 +491,6 @@ public class MainActivity extends AppCompatActivity {
             return true;
         } else if (itemId == R.id.menu_install_in_work) {
             mSelectApk.launch(null);
-            return true;
-        } else if (itemId == R.id.menu_show_system) {
-            Runnable update = () -> {
-                mShowAll = !item.isChecked();
-                item.setChecked(mShowAll);
-                LocalBroadcastManager.getInstance(this)
-                        .sendBroadcast(new Intent(AppListFragment.BROADCAST_REFRESH));
-            };
-
-            if (!item.isChecked()) {
-                new AlertDialog.Builder(this)
-                        .setMessage(R.string.show_all_warning)
-                        .setPositiveButton(R.string.first_run_alert_continue,
-                                (dialog, which) -> update.run())
-                        .setNegativeButton(R.string.first_run_alert_cancel, null)
-                        .show();
-            } else {
-                update.run();
-            }
             return true;
         } else {
             return super.onOptionsItemSelected(item);

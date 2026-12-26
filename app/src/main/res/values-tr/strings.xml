@@ -15,8 +15,6 @@
     <string name="freeze_all_shortcut">Dondur</string>
     <string name="clone_success">\"%s\" uygulaması başarıyla klonlandı</string>
     <string name="uninstall_success">\"%s\" uygulaması başarıyla kaldırıldı</string>
-    <string name="first_run_alert_continue">Devam et</string>
-    <string name="first_run_alert_cancel">İptal</string>
     <string name="device_admin_desc">Uygulama İzolasyon Hizmeti</string>
     <string name="device_admin_explanation">İzolasyon hizmetinin çalışabilmesi için TwoSpace\'ı Cihaz Yöneticisi yap.</string>
     <string name="setup_wizard_failed">Kurulum başarısız</string>
@@ -30,12 +28,8 @@
     <string name="create_unfreeze_shortcut">Aktifleştir ve/veya Çalıştır Kısayolu Oluştur</string>
     <string name="unfreeze_and_launch">Aktifleştir ve Çalıştır</string>
     <string name="auto_freeze">Otomatik Dondur</string>
-    <string name="show_all">Tüm Uygulamaları Göster</string>
     <string name="launch">Çalıştır</string>
     <string name="list_item_disabled">[Dondurulmuş] %s</string>
-    <string name="show_all_warning">Gizlenmiş uygulamalar üstünde değişikler yaparsanız çökmeler ve beklenmeyen hatalar meydana gelebilir. Ancak bu özellik, üretici tarafından özelleştirilmiş hatalı ROM\'larda iş profili için gerekli tüm sistem uygulamaları etkinleştirilmediğinde işinize yarayabilir. Devam ettiğiniz takdirde sorumluluk size aittir.</string>
-    <string name="fragment_profile_main">Ana Profil</string>
-    <string name="fragment_profile_work">İş Profili</string>
     <string name="allow_cross_profile_widgets">Ana Profilde Widget\'lara İzin Ver</string>
     <string name="clone_to_work_profile">İş profiline klonla</string>
     <string name="clone_to_main_profile">Ana profile klonla</string>

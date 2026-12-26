@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Nashle</string>
-    <string name="first_run_alert_continue">Pokračovat</string>
     <string name="device_admin_desc">Služba izolace aplikací</string>
     <string name="device_admin_explanation">TwoSpace musí být správcem zařízení, aby mohl fungovat.</string>
     <string name="setup_wizard_welcome">Vítejte v TwoSpaceu</string>
@@ -25,7 +23,6 @@
 \n
 \nNěkteré pokročilé funcke TwoSpaceu můžou vyžadovat více oprávnění <b>mimo</b> Pracovní profil. Když budou potřeba, TwoSpace se na tato oprávnění zeptá samostatně, jakmile povolíte odpovídající funkce.</string>
     <string name="setup_wizard_compatibility">Kompatibilita</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="setup_wizard_ready">Připraven?</string>
     <string name="setup_wizard_ready_text">Nyní jsme připraveni pro Vás nastavit TwoSpace. Nejdříve se prosím ujistěte, že Vaše zařízení <b>není</b> v režimu Nerušit, protože budete muset později <b>kliknout na oznámení</b> k dokonční nastavení.
 \n
@@ -45,7 +42,6 @@
 \nNěkteří výrobci zařízení přichází s velice invazivními úpravami základního kódu Androidu, vedoucí k problémům, nekompatibilitě a neočekávanému chování. Některé vlastní ROM mohou také zavádět kompatibilitu narušující úpravy, ale většinou jsou to vzácnější případy ve srovnání s nekompatibilitami vytvořenými výrobci telefonů.
 \n
 \nTwoSpace je pouze rozhraní pro Pracovní profil, jenž je funkcí poskytovanou operačním systémem. Pokud je tato funkce poskytovaná systémem rozbitá nebo nestandardní, <b>TwoSpace nebude moci vyřešit takový problém sám</b>. Pokud nyní používáte výrobcem upravenou verzi Androidu, o které se ví, že v ní nefungují Pracovní profily, <b>byli jste upozorněni</b>. Pokud i tak budete pokračovat, neexistuje garance, že TwoSpace se bude za těchto okolností chovat správně.</string>
-    <string name="show_all_warning">Manipulace se skrytými aplikacemi může způsobit pády a všechny druhy neočekávaného chování. Nicméně, tato funkce může být užitečná, pokud výrobcem upravená ROM nenabízí všechny systémové aplikace v pracovním profilu ve výchozím stavu. Pokračujete sami na sebe.</string>
     <string name="settings_cross_profile_file_chooser_desc">Pokud je povoleno, budete moci prohlížet / zobrazovat / vybírat / kopírovat mezi TwoSpaceem a hlavním profilem a naopak, POUZE skrze rozhraní Dokumentů (nazýváno Soubory nebo dokumenty ve vašem spouštěči) nebo aplikace s podporou rozhraní Dokumentů (získají pouze dočasný přístup k souborům v rozhraní Dokumentů), stále při zachování izolace souborového systému.</string>
     <string name="batch_operation">Hromadná akce</string>
     <string name="clone_to_main_profile">Naklonovat do hlavního profilu</string>
@@ -67,7 +63,6 @@
     <string name="service_auto_freeze_desc">TwoSpace automaticky zamrazí aplikace spuštěné z \"Rozmrazit &amp; Spustit\" při dalším zamčení obrazovky.</string>
     <string name="service_auto_freeze_now">Ihned zmrazit</string>
     <string name="app_installing">Instaluji...</string>
-    <string name="fragment_profile_main">Hlavní</string>
     <string name="uninstall_app">Odinstalovat</string>
     <string name="unfreeze_app">Rozmrazit</string>
     <string name="launch">Spustit</string>
@@ -77,7 +72,6 @@
     <string name="list_item_disabled">[Zamraženo] %s</string>
     <string name="freeze_all_shortcut">Zmrazit</string>
     <string name="install_app_to_profile_success">Instalace aplikace v pracovním profilu dokončena.</string>
-    <string name="show_all">Zobrazit všechny aplikace</string>
     <string name="documents_ui">Otevřít rozhraní Dokumentů</string>
     <string name="settings_block_contacts_searching_desc">Zamítnout přístup z hlavního profilu ke kontaktům uvnitř pracovního profilu.</string>
     <string name="settings">Nastavení</string>

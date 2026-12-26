@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setup_wizard_welcome">TwoSpace에 어서오세요</string>
-    <string name="first_run_alert_cancel">돌아가기</string>
-    <string name="first_run_alert_continue">계속 진행</string>
     <string name="device_admin_desc">앱 격리 서비스</string>
     <string name="setup_wizard_permissions">권한 관련 안내</string>
     <string name="service_auto_freeze_desc">다음 화면 잠금이 실행될 때 TwoSpace가 \"활성화 후 실행\"을 통해 실행된 앱을 자동으로 비활성화 처리합니다.</string>
@@ -15,8 +13,6 @@
     <string name="service_auto_freeze_title">자동 비활성화 대기 중</string>
     <string name="app_installing">설치 중...</string>
     <string name="service_auto_freeze_now">지금 비활성화 시작하기</string>
-    <string name="fragment_profile_main">개인</string>
-    <string name="fragment_profile_work">직장</string>
     <string name="uninstall_app">제거하기</string>
     <string name="batch_operation">일괄 작업</string>
     <string name="clone_to_work_profile">직장 프로필로 복제하기</string>
@@ -30,7 +26,6 @@
     <string name="auto_freeze">자동 비활성화</string>
     <string name="documents_ui">파일 관리자 열기</string>
     <string name="settings_interaction">프로필 간 동작</string>
-    <string name="show_all">모든 앱 보이기</string>
     <string name="install_app_to_profile_success">앱이 직장 프로필에 설치되었습니다.</string>
     <string name="settings_cross_profile_file_chooser">프로필 간 파일 공유</string>
     <string name="settings_auto_freeze_service">자동 비활성화 서비스</string>
@@ -77,7 +72,6 @@
     <string name="settings">설정</string>
     <string name="settings_source_code">소스 코드</string>
     <string name="service_desc">TwoSpace 서비스가 실행 중입니다.</string>
-    <string name="show_all_warning">목록에서 숨겨진 앱을 수정할 경우 앱 오작동을 비롯한 예상치 못한 현상을 유발할 수 있습니다. 다만 오류가 있는 제조사 ROM으로 인해 모든 필수 시스템 앱이 직장 프로필에서 활성화되지 않았다면 이 기능이 유용할 수 있습니다. 계속 진행하시는 경우 상기된 위험을 감수하는 것입니다.</string>
     <string name="search">검색</string>
     <string name="setup_wizard_ready_text">이제 TwoSpace 설정 작업을 시작합니다. 본 기기가 Android 버전 7 이하를 실행 중이라면, 방해 금지 모드가 <b>꺼진 상태</b>인지 꼭 확인해 주세요. 이후 <b>푸시 알림을 눌러야</b> 설정 작업이 마무리되기 때문입니다.
 \n

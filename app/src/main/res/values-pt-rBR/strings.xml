@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Tchau</string>
-    <string name="first_run_alert_continue">Continuar</string>
     <string name="device_admin_desc">Serviço de isolamento</string>
     <string name="device_admin_explanation">TwoSpace precisa tornar-se o Administrador do seu dispositivo para poder executar as tarefas de isolamento.</string>
     <string name="notifications_important">Importante (TwoSpace)</string>
@@ -13,8 +11,6 @@
     <string name="service_auto_freeze_desc">O TwoSpace automaticamente suspenderá os apps executados via \"Reativar e Iniciar\" no próximo intento de bloqueio da tela.</string>
     <string name="service_auto_freeze_now">Suspender agora</string>
     <string name="app_installing">Instalando...</string>
-    <string name="fragment_profile_main">Principal</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Suspenso] %s</string>
     <string name="batch_operation">Operação em grupo</string>
     <string name="clone_to_work_profile">Clonar ao TwoSpace (Perfil de trabalho)</string>
@@ -33,8 +29,6 @@
     <string name="freeze_all_shortcut">Suspender</string>
     <string name="install_app_to_profile">Instalar APK no TwoSpace</string>
     <string name="install_app_to_profile_success">A instalação do app no perfil de trabalho foi concluída.</string>
-    <string name="show_all">Mostrar todos os apps</string>
-    <string name="show_all_warning">Administrar os apps que não estão visíveis na lista pode causar todo tipo de comportamentos inesperados e falhas. Entretanto, este recurso pode ser útil quando as ROMs personalizadas defeituosas, por padrão não descobrem todos os apps do sistema no Perfil de trabalho. Se continuar, esteja ciente disto.</string>
     <string name="settings">Configurações</string>
     <string name="settings_cross_profile_file_chooser">Transferência de arquivos</string>
     <string name="settings_cross_profile_file_chooser_desc">Quando ativado, você será capaz de explorar / ver / escolher e copiar os arquivos de Perfil principal no TwoSpace e vice-versa, SOMENTE via a interface de Documentos (Arquivos ou Documentos em seu lançador) ou apps com suporte à Interface de Documentos (recebem acesso temporário aos arquivos que você escolher via interface de Documentos), enquanto ainda pertencendo ao isolamento do sistema de arquivos.</string>

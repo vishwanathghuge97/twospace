@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Anuluj</string>
-    <string name="first_run_alert_continue">Kontynuuj</string>
     <string name="device_admin_desc">Usługa izolowania aplikacji</string>
     <string name="device_admin_explanation">TwoSpace musi zostać administratorem urządzenia, aby wykonywać zadania związane z izolacją.</string>
     <string name="finish_provision_title">Kliknij tu, aby zakończyć konfigurację TwoSpace</string>
@@ -12,8 +10,6 @@
     <string name="service_auto_freeze_desc">TwoSpace automatycznie zamrozi aplikacje uruchomione przez \"Odmróź i uruchom\" na następnym zablokowaniu ekranu.</string>
     <string name="service_auto_freeze_now">Zamróź teraz</string>
     <string name="app_installing">Instalowanie...</string>
-    <string name="fragment_profile_main">Główny</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Zamrożone] %s</string>
     <string name="unfreeze_and_launch">Odmróź i uruchom</string>
     <string name="notifications_important">TwoSpace - ważne</string>
@@ -31,7 +27,6 @@
     <string name="freeze_all_shortcut">Zamróź</string>
     <string name="install_app_to_profile">Zainstaluj APK do TwoSpace</string>
     <string name="install_app_to_profile_success">Instalacja aplikacji na profilu służbowym zakończona.</string>
-    <string name="show_all">Pokaż wszystkie aplikacje</string>
     <string name="documents_ui">Otwórz Pliki</string>
     <string name="settings">Ustawienia</string>
     <string name="settings_interaction">Interakcja</string>
@@ -67,7 +62,6 @@
     <string name="continue_anyway">Tak czy inaczej, kontynuuj</string>
     <string name="clone_to_work_profile">Sklonuj do TwoSpace (Profil służbowy)</string>
     <string name="create_unfreeze_shortcut">Utwórz skrót do odmrożenia i/lub uruchomienia</string>
-    <string name="show_all_warning">Manipulacja aplikacjami, które są ukryte na tej liście może spowodować crashe i inne niespodziewane problemy. Funkcja ta jednak może być przydatna, gdy problematyczny ROM zmodyfikowany przez producenta nie umożliwia wszystkim potrzebnym aplikacjom możliwości działania w profilu służbowym. Jak kontynuujesz, jesteś zdany na siebie.</string>
     <string name="settings_cross_profile_file_chooser_desc">Gdy włączone, możesz przeglądać / wyświetlać / wybierać / kopiować pliki w TwoSpace z profilu głównego i na odwrót, TYLKO poprzez Documents UI (Nazwane Pliki albo Dokumenty w twoim launcherze) lub w aplikacjach z wsparciem Documents UI (otrzymają tylko tymczasowy dostęp do plików, które wybierzesz w Documents UI), wciąż utrzymując izolację systemu plików.</string>
     <string name="settings_dont_freeze_foreground_desc">NIE zamrażaj aplikacji na wierzchu (z widoczną aktywnością) gdy zablokujesz ekran. To może być przydatne dla np. odtwarzaczy muzyki, ale musisz je zamrozić ręcznie poprzez \"skrót do masowego zamrażania\".</string>
     <string name="request_usage_stats">TwoSpace aby to zrobić wymaga uprawnienia <b>dostępu do danych o użyciu</b>. Proszę nadać uprawnienie <b>OBU Z DWÓCH</b> aplikacji TwoSpace na liście pokazanej po naciśnięciu \"Ok\". Nie nadanie uprawnienia spowoduje, że funkcja nie będzie działać prawidłowo.</string>

@@ -21,7 +21,6 @@
     <string name="launch_app_fail">無法啓動沒有用戶界面的應用 %s。</string>
     <string name="miui_cannot_clone">目前無法在 MIUI 上克隆非系統應用。請先克隆您的系統應用商店 (如 <b>Play Store</b>) 然後從克隆的應用商店中安裝應用。</string>
     <string name="continue_anyway">無視並繼續</string>
-    <string name="show_all_warning">對列表中默認隱藏的應用執行操作可能導致崩潰以及其他各種無法預料的行爲。但是，當您的手機廠商沒有正確在工作用戶中開啓所有必要的系統組件應用的時候，這個功能可以幫助您解決問題。如果您選擇繼續，您確保您瞭解您在做什麼，TwoSpace 無法提供任何保證。</string>
     <string name="provision_finished">TwoSpace 已初始化完成，正在啓動 TwoSpace。如果 TwoSpace 沒有自動啓動，請您從啓動器手動啓動它。</string>
     <string name="settings_dont_freeze_foreground">跳過前臺應用</string>
     <string name="settings_cross_profile_file_chooser_desc">打開以後，您將可以且僅可以從系統的 Documents UI (啓動器上的名稱爲 文件 或 下載) 或支持 Documents UI 的 APP 中 瀏覽 / 查看 / 選擇 / 複製 TwoSpace 內的文件到主用戶，反之亦然。這不會影響對文件系統的隔離。即使是支持 Documents UI 的 App 也只能臨時獲取您選擇的文件的訪問權限。</string>
@@ -34,8 +33,6 @@
     <string name="batch_operation">批量操作</string>
     <string name="clone_to_work_profile">克隆到 TwoSpace (工作用戶)</string>
     <string name="unsupported_launcher">無法在您的啓動器上添加快捷方式，請聯繫開發者。</string>
-    <string name="first_run_alert_cancel">再見</string>
-    <string name="first_run_alert_continue">繼續</string>
     <string name="device_admin_desc">App 隔離服務</string>
     <string name="device_admin_explanation">TwoSpace 需要成爲設備管理員才能正常進行 App 隔離等操作。</string>
     <string name="finish_provision_title">點擊這裏完成 TwoSpace 初始化</string>
@@ -45,10 +42,8 @@
     <string name="service_auto_freeze_title">自動凍結等待中</string>
     <string name="service_auto_freeze_now">立刻凍結</string>
     <string name="app_installing">正在安裝……</string>
-    <string name="fragment_profile_main">主用戶</string>
     <string name="list_item_disabled">[已凍結] %s</string>
     <string name="service_auto_freeze_desc">TwoSpace 將會在您下次鎖屏時自動凍結使用 \"解凍並運行\" 啓動的應用。</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="notifications_important">TwoSpace 重要通知</string>
     <string name="clone_to_main_profile">克隆到主用戶</string>
     <string name="uninstall_app">卸載</string>
@@ -64,7 +59,6 @@
     <string name="freeze_all_shortcut">凍結</string>
     <string name="install_app_to_profile">安裝 APK 到 TwoSpace</string>
     <string name="install_app_to_profile_success">已成功在工作用戶內安裝 APK。</string>
-    <string name="show_all">顯示全部應用</string>
     <string name="documents_ui">打開文件管理器</string>
     <string name="settings">設置</string>
     <string name="settings_interaction">交互</string>

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">終了</string>
-    <string name="first_run_alert_continue">続行</string>
     <string name="device_admin_desc">アプリ隔離サービス</string>
     <string name="device_admin_explanation">隔離処理を行うためにTwoSpaceをデバイス管理者に設定する必要があります。</string>
     <string name="notifications_important">TwoSpaceの重要な通知</string>
@@ -13,8 +11,6 @@
     <string name="service_auto_freeze_now">今すぐ凍結</string>
     <string name="service_auto_freeze_desc">TwoSpaceは、次の画面ロック時に「凍結解除＆起動」から実行したアプリを自動でフリーズさせます。</string>
     <string name="app_installing">インストール中...</string>
-    <string name="fragment_profile_main">メイン</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[凍結中%s]</string>
     <string name="batch_operation">一括処理</string>
     <string name="clone_to_main_profile">標準プロファイルに複製</string>
@@ -30,7 +26,6 @@
     <string name="create_freeze_all_shortcut">自動凍結するショートカットを作成</string>
     <string name="freeze_all_shortcut">凍結</string>
     <string name="install_app_to_profile">APKをTwoSpace内にインストール</string>
-    <string name="show_all">全てのアプリを表示</string>
     <string name="documents_ui">標準ファイラーを開く</string>
     <string name="settings">設定</string>
     <string name="settings_block_contacts_searching">連絡先の検索をブロック</string>
@@ -42,7 +37,6 @@
     <string name="settings_source_code">ソースコード</string>
     <string name="settings_interaction">対話型</string>
     <string name="settings_auto_freeze_delay">自動凍結する時間</string>
-    <string name="show_all_warning">リストから非表示になっているアプリを操作すると、クラッシュや予期せぬ動作を引き起こす可能性があります。この機能は、ベンダーによって欠陥のあるカスタマイズされたROMがデフォルトで作業プロファイルで必要なシステムアプリをすべて有効にしていない場合に便利です。自己責任で続行してください。</string>
     <string name="settings_auto_freeze_service_desc">画面ロック中に「凍結解除＆起動」のショートカットから実行されたアプリを自動的に凍結します。</string>
     <string name="provision_finished">TwoSpaceのセットアップが完了しました。TwoSpaceを再起動しています。TwoSpaceが自動的に再度立ち上がらない場合ランチャーから手動で起動してください。</string>
     <string name="msg_device_unsupported">権限が付与されてないか未対応の端末です</string>

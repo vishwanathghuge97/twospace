@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Beenden</string>
-    <string name="first_run_alert_continue">Fortsetzen</string>
     <string name="device_admin_desc">App-Isolations-Dienst</string>
     <string name="device_admin_explanation">TwoSpace muss Geräte-Administrator werden, um Apps isolieren zu können.</string>
     <string name="notifications_important">TwoSpace - Achtung</string>
@@ -13,8 +11,6 @@
     <string name="service_auto_freeze_desc">Bei der nächsten Bildschirmsperre wird TwoSpace die Apps automatisch einfrosten, die durch \"Auftauen &amp; Starten\" gestartet wurden.</string>
     <string name="service_auto_freeze_now">Froste jetzt ein</string>
     <string name="app_installing">Wird installiert...</string>
-    <string name="fragment_profile_main">Persönlich</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Eingefrostet] %s</string>
     <string name="batch_operation">Stapelverabeitung</string>
     <string name="clone_to_work_profile">Klone zu TwoSpace (Arbeits-Profil)</string>
@@ -33,8 +29,6 @@
     <string name="freeze_all_shortcut">Alle Apps Einfrosten</string>
     <string name="install_app_to_profile">Ein APK in TwoSpace installieren</string>
     <string name="install_app_to_profile_success">Die Installation der App im Arbeits-Profil wurde abgeschlossen.</string>
-    <string name="show_all">Zeige alle Apps</string>
-    <string name="show_all_warning">Die Nutzung von Apps, die in der Liste ausgeblendet sind, kann zu Abstürzen und allem möglichen unerwartetem Verhalten führen. Dieses Feature kann aber nützlich sein, wenn vom Hersteller fehlerhaft angepasste ROMs nicht alle notwendigen System-Apps für das Arbeits-Profil zur Verfügung stellen. Wenn sie fortfahren, handeln Sie auf eigenes Risiko.</string>
     <string name="settings">Einstellungen</string>
     <string name="settings_interaction">Interaktion</string>
     <string name="settings_cross_profile_file_chooser">Datei-Shuttle</string>

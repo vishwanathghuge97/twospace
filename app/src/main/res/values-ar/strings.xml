@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">وداعًا</string>
-    <string name="first_run_alert_continue">إكمال</string>
     <string name="device_admin_desc">خدمة عزل التطبيقات</string>
     <string name="device_admin_explanation">يحتاج العازل إلى أن يصبح مسؤول الجهاز من أجل تنفيذ مهام العزل الخاصة به.</string>
     <string name="service_title">خدمة العزل</string>
     <string name="service_desc">العازل يعمل الآن …</string>
-    <string name="fragment_profile_main">الرئيسية</string>
-    <string name="fragment_profile_work">العازل</string>
     <string name="list_item_disabled">[مجمد] %s</string>
     <string name="clone_to_work_profile">نسخ إلى العازل (ملف العمل)</string>
     <string name="clone_to_main_profile">نسخ للملف الرئيسي</string>
@@ -57,8 +53,6 @@
     <string name="continue_anyway">إكمال على أي حال</string>
     <string name="request_usage_stats">يحتاج العازل إلى <b>إذن إحصائيات الاستخدام</b> للقيام بذلك. الرجاء تمكين الإذن <b>لكلي التطبيقين</b> بعد الضغط على موافق. سيؤدي عدم القيام بذلك إلى عدم عمل هذه الميزة بشكل صحيح.</string>
     <string name="allow_cross_profile_widgets">السماح للأدوات في الملف الرئيسي</string>
-    <string name="show_all">إظهار كل التطبيقات</string>
-    <string name="show_all_warning">قد يتسبب التلاعب بالتطبيقات المخفية من القائمة في حدوث أعطال وكل أنواع السلوك غير المتوقع. على الرغم من ذلك، يمكن أن تكون هذه الميزة مفيدة عندما لا يقوم ROM المخصص بتمكين جميع تطبيقات النظام الضرورية في ملف العمل بشكل افتراضي. إذا تابعت، فهذا على مسؤليتك الخاصة.</string>
     <string name="settings_auto_freeze_delay">تأخير التجميد التلقائي</string>
     <string name="setup_wizard_failed">فشل التثبيت</string>
     <string name="app_installing">تثبيت...</string>

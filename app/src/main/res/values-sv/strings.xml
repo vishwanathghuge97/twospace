@@ -4,11 +4,8 @@
     <string name="app_installing">Installerar...</string>
     <string name="settings_dont_freeze_foreground">Hoppa över förgrundsappar</string>
     <string name="settings_block_contacts_searching_desc">Neka åtkomst från primära profilen till kontakter i arbetsprofilen.</string>
-    <string name="show_all_warning">Att manipulera appar som är dolda från listan kan orsaka krascher och flera möjliga oväntade beteenden. Den här funktionen kan dock vara användbar när leverantörsanpassade ROM:er inte aktiverar alla nödvändiga systemappar i arbetsprofilen som standard. Om du väljer att fortsätta gör du det på egen hand.</string>
     <string name="setup_wizard_welcome">Välkommen till TwoSpace</string>
     <string name="settings_block_contacts_searching">Blockera kontaktsökning</string>
-    <string name="first_run_alert_cancel">Hej då</string>
-    <string name="first_run_alert_continue">Fortsätt</string>
     <string name="settings_auto_freeze_service_desc">När skärmen är låst, frys automatiskt appar som startas från \"Tina upp &amp; Starta\"-genvägen.</string>
     <string name="settings_auto_freeze_delay">Fördröjning av automatisk frysning</string>
     <string name="settings_dont_freeze_foreground_desc">Frys INTE förgrundsappar (med synlig aktivitet) när skärmen låsas. Detta kan vara användbart för appar som musikspelare, men du måste frysa dem manuellt genom \"Batch Freeze\"-genvägen efteråt.</string>
@@ -24,9 +21,7 @@
     <string name="shortcut_create_success">Genväg skapad på din launcher.</string>
     <string name="launch_app_fail">Det går inte att starta appen %s eftersom den har inte något GUI.</string>
     <string name="miui_cannot_clone">Att klona icke-systemappar till en annan profil är för närvarande inte möjligt på MIUI. Vänligen klona ditt systems appbutik (t.ex. <b>Play Butik, FDroid</b>) till den andra profilen och installera sedan appar därifrån.</string>
-    <string name="fragment_profile_main">Primär</string>
     <string name="continue_anyway">Fortsätt ändå</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="uninstall_fail_system_app">Det går inte att avinstallera systemappar i en profil som TwoSpace inte har kontroll över.</string>
     <string name="device_admin_desc">App-isoleringstjänst</string>
     <string name="device_admin_explanation">TwoSpace behöver bli enhetsadministratör för att kunna utföra sina isoleringsuppgifter.</string>
@@ -55,7 +50,6 @@
     <string name="freeze_all_shortcut">Frysa</string>
     <string name="install_app_to_profile">Installera APK i TwoSpace</string>
     <string name="install_app_to_profile_success">Applikationsinstallation avslutad i arbetsprofilen.</string>
-    <string name="show_all">Visa alla appar</string>
     <string name="documents_ui">Öppna \"Documents UI\"</string>
     <string name="settings">Inställningar</string>
     <string name="settings_interaction">Interaktion</string>

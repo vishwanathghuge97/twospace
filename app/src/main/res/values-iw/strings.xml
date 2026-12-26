@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_continue">להמשיך</string>
     <string name="setup_wizard_welcome">ברוכים הבאים TwoSpace</string>
     <string name="setup_wizard_permissions">מילה על הרשאות</string>
     <string name="setup_wizard_compatibility">תאימות</string>
-    <string name="first_run_alert_cancel">ביי</string>
     <string name="device_admin_desc">שירות בידוד אפליקציות</string>
     <string name="device_admin_explanation">TwoSpace צריך להפוך ל-מנהל המכשיר כדי לבצע את משימות הבידוד שלו.</string>
     <string name="setup_wizard_welcome_text">TwoSpace הוא יישום שעוזר לך להפעיל יישומים אחרים בפרופיל מבודד. זה עושה זאת על ידי שימוש בתכונה <b>פרופיל עבודה</b> של Android.
@@ -36,8 +34,6 @@
     <string name="service_auto_freeze_desc">TwoSpace יקפיא אוטומטית אפליקציות שהושקו מ-\"Unfreeze &amp; Launch\" באירוע נעילת המסך הבא.</string>
     <string name="service_auto_freeze_now">להקפיא עכשיו</string>
     <string name="app_installing">מתקין...</string>
-    <string name="fragment_profile_main">ראשי</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[מוקפא] %s</string>
     <string name="batch_operation">תפעול אצווה</string>
     <string name="clone_to_work_profile">שיכפול ל-TwoSpace (פרופיל עבודה)</string>
@@ -71,7 +67,6 @@
 \nאחרת, אם לא ביטלת את ההגדרה באופן ידני, הסיבה לכשל נובעת לרוב ממערכת ששונתה מאוד, או התנגשות בין TwoSpace ומנהלי פרופיל עבודה אחרים. למרבה הצער, אין הרבה מה שאנחנו יכולים לעשות בנידון.
 \n
 \nלחץ על \"הבא\" כדי לצאת.</string>
-    <string name="show_all">הצג את כל האפליקציות</string>
     <string name="documents_ui">פתח את ממשק המשתמש של מסמכים</string>
     <string name="settings">הגדרות</string>
     <string name="settings_interaction">אינטראקציה</string>
@@ -105,7 +100,6 @@
     <string name="unfreeze_success">האפליקציה \"%s\" הופשרה בהצלחה</string>
     <string name="clone_fail_system_app">לא ניתן לשכפל אפליקציות מערכת לפרופיל של-TwoSpace אין שליטה עליו.</string>
     <string name="settings_auto_freeze_service_desc">כאשר המסך נעול, הקפיא אוטומטית אפליקציות שהופעלו מ\"בטל הקפאה והפעל קיצור דרך\".</string>
-    <string name="show_all_warning">מניפולציה של אפליקציות המוסתרות מהרשימה עלולה לגרום לקריסות ולכל מיני התנהגות בלתי צפויה. עם זאת, תכונה זו יכולה להיות שימושית כאשר ROMs פגומים המותאמים אישית של ספקים אינם מפעילים את כל אפליקציות המערכת הנחוצות בפרופיל העבודה כברירת מחדל. אם תמשיך, אתה לבד.</string>
     <string name="settings_cross_profile_file_chooser_desc">כאשר מופעל, תוכל לדפדף / להציג / לבחור / להעתיק קבצים ב-TwoSpace מהפרופיל הראשי ולהיפך, רק דרך ממשק המשתמש של מסמכים (ששמו קבצים או מסמכים במפעיל שלך) או אפליקציות עם תמיכה בממשק המשתמש של מסמכים (הם רק מרוויחים גישה זמנית לקבצים שתבחר בממשק המשתמש של מסמכים), תוך שמירה על בידוד מערכת הקבצים.</string>
     <string name="request_usage_stats">TwoSpace זקוק להרשאת <b>סטטיסטיקות שימוש</b> כדי לעשות זאת. אנא הפעל את ההרשאה עבור אפליקציות מקלט <b>שתיים</b> המוצגות בתיבת הדו-שיח לאחר לחיצה על \"אישור\". אם לא תעשה זאת, תכונה זו לא תפעל כראוי.</string>
     <string name="request_storage_manager">TwoSpace זקוק לגישה אל <b>כל הקבצים</b> עבור סייר הקבצים. אנא הפעל את ההרשאה עבור יישומי מקלט <b>שניים </b> (אישי / עבודה) המוצגים בתיבת הדו-שיח לאחר לחיצה על \"אישור\".</string>

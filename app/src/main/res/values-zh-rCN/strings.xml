@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">再见</string>
-    <string name="first_run_alert_continue">继续</string>
     <string name="device_admin_desc">App 隔离服务</string>
     <string name="device_admin_explanation">TwoSpace 需要成为设备管理员才能正常进行 App 隔离等操作。</string>
     <!-- Notifications -->
@@ -14,8 +12,6 @@
     <string name="service_auto_freeze_desc">TwoSpace 将会在您下次锁屏时自动冻结使用 \"解冻并运行\" 启动的应用。</string>
     <string name="service_auto_freeze_now">立刻冻结</string>
     <!-- Main UI -->
-    <string name="fragment_profile_main">主用户</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[已冻结] %s</string>
     <string name="batch_operation">批量操作</string>
     <!-- App Context Menu -->
@@ -36,8 +32,6 @@
     <string name="freeze_all_shortcut">冻结</string>
     <string name="install_app_to_profile">安装 APK 到 TwoSpace</string>
     <string name="install_app_to_profile_success">已成功在工作用户内安装 APK。</string>
-    <string name="show_all">显示全部应用</string>
-    <string name="show_all_warning">对列表中默认隐藏的应用执行操作可能导致崩溃以及其他各种无法预料的行为。但是，当您的手机厂商没有正确在工作用户中开启所有必要的系统组件应用的时候，这个功能可以帮助您解决问题。如果您选择继续，您确保您了解您在做什么，TwoSpace 无法提供任何保证。</string>
     <string name="documents_ui">打开文件管理器</string>
     <!-- Settings Options -->
     <string name="settings">设置</string>

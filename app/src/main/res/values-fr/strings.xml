@@ -2,7 +2,6 @@
 <resources>
     <string name="service_auto_freeze_now">Geler Maintenant</string>
     <string name="notifications_important">TwoSpace Important</string>
-    <string name="first_run_alert_continue">Continuer</string>
     <string name="device_admin_desc">Service d\'isolation d\'application</string>
     <string name="finish_provision_title">Cliquez ici pour finir de configurer TwoSpace</string>
     <string name="finish_provision_desc">Félicitations ! Vous êtes à un clic de finir de configurer TwoSpace.</string>
@@ -15,8 +14,6 @@
     <string name="clone_to_work_profile">Cloner vers TwoSpace (Profil Professionnel)</string>
     <string name="uninstall_app">Désinstaller</string>
     <string name="freeze_all_shortcut">Geler</string>
-    <string name="fragment_profile_main">Profil Principal</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="clone_to_main_profile">Cloner vers le Profil Principal</string>
     <string name="freeze_app">Geler</string>
     <string name="unfreeze_app">Dégeler</string>
@@ -30,13 +27,11 @@
     <string name="create_unfreeze_shortcut">Créer un Raccourci de Dégel et/ou de Lancement</string>
     <string name="install_app_to_profile">Installer un APK dans TwoSpace</string>
     <string name="install_app_to_profile_success">Installation de l\'application terminée dans le Profil Professionnel.</string>
-    <string name="show_all_warning">Manipuler des applications qui ne sont pas visibles dans la liste pourrait causer des plantages et toutes sortes de comportements inattendus. Cependant, cette fonctionnalité peut être utile quand des ROMs personnalisées fautives n\'activent pas toutes les applications systèmes nécessaires dans le Profil Professionnel par défaut. Ne continuez que si vous êtes sûr de vous.</string>
     <string name="settings_cross_profile_file_chooser_desc">Si activé, vous pourrez parcourir / afficher / sélectionner / copier des fichiers dans TwoSpace depuis le Profil Principal et vice-versa. UNIQUEMENT via l\'application Documents (nommée Fichiers ou Documents dans votre lanceur d\'applications) ou via des applications supportant la gestion de Documents (elles n\'obtiennent qu\'un accès temporaire aux fichiers à choisir), tout en concervant l\'isolation du système de fichiers.</string>
     <string name="settings_dont_freeze_foreground_desc">Ne PAS geler les applications en premier plan (avec une activité visible) quand l\'écran est verrouillé. Cela peut être utile pour des applications telles que des lecteurs de musique, mais vous devrez ensuite les geler depuis \"Raccourci de Gel par Lots\".</string>
     <string name="provision_finished">Configuration de TwoSpace complète. L\'application redémarre. Si TwoSpace ne redémarre pas automatiquement, vous pouvez le lancer depuis votre Lanceur d\'Applications.</string>
     <string name="work_mode_disabled">Il semble que vous ayez désactivé le Mode de Travail en démarrant TwoSpace. Si vous l\'avez activé maintenant, veuillez redémarrer TwoSpace.</string>
     <string name="list_item_disabled">[Gelé] %s</string>
-    <string name="show_all">Afficher Toutes les Applications</string>
     <string name="settings">Paramètres</string>
     <string name="settings_interaction">Interaction</string>
     <string name="settings_block_contacts_searching">Bloquer la recherche de contacts</string>
@@ -60,7 +55,6 @@
     <string name="uninstall_fail_system_app">Impossible de désinstaller les applications système dans un profil sur lequel TwoSpace n\'a aucun contrôle.</string>
     <string name="documents_ui">Ouvrir la Navigation de Documents</string>
     <string name="unsupported_launcher">Impossible d\'ajouter de raccourcis à votre lanceur d\'applications. Veuillez contacter le développeur pour plus d\'informations.</string>
-    <string name="first_run_alert_cancel">Au revoir</string>
     <string name="device_admin_explanation">TwoSpace à besoin de devenir Administrateur d\'Appareil pour pouvoir executer les tâches d\'isolation.</string>
     <string name="app_context_menu_title">Opérations pour %s</string>
     <string name="freeze_all_success">Toutes les applications de la liste \"Gel Automatique\" ont été gelées avec succès.</string>

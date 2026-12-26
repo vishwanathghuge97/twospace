@@ -50,4 +50,29 @@
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:textColor">@color/ts_text</item>
     </style>
+
+    <style name="TextAppearance.TS.PrefTitle">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/ts_text</item>
+    </style>
+
+    <style name="TextAppearance.TS.PrefSummary">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:lineSpacingMultiplier">1.25</item>
+        <item name="android:textColor">@color/ts_text_secondary</item>
+    </style>
+
+    <style name="TextAppearance.TS.PrefCategory">
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/ts_text_secondary</item>
+    </style>
+
+    <style name="TextAppearance.TS.PrefValue">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/ts_text_secondary</item>
+    </style>
 </resources>

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Tot ziens</string>
-    <string name="first_run_alert_continue">Ga verder</string>
     <string name="device_admin_explanation">TwoSpace moet beheerder van dit apparaat worden om zijn isolatietaken uit te voeren.</string>
     <string name="notifications_important">TwoSpace belangrijk</string>
     <string name="finish_provision_title">Druk hier om het instellen van TwoSpace te voltooien</string>
@@ -16,7 +14,6 @@
     <string name="create_freeze_all_shortcut">Creëer Reeks Bevriezing Snelkoppeling</string>
     <string name="freeze_all_shortcut">Bevriezen</string>
     <string name="install_app_to_profile">Installeer APK in TwoSpace</string>
-    <string name="show_all">Toon Alle Apps</string>
     <string name="install_app_to_profile_success">Installatie applicatie voltooid in werkprofiel.</string>
     <string name="setup_wizard_compatibility_text">TwoSpace is ontwikkeld en getest op AOSP-achtige Android-afgeleiden. Dit omvat AOSP (Android Open Source Project), Google Android (op Pixels), en <b>de meeste op AOSP gebaseerde open-source custom ROM\'s</b> zoals LineageOS. Als je telefoon draait op één van de Android afgeleiden hierboven vermeld: gefeliciteerd! TwoSpace zal waarschijnlijk goed werken op je telefoon.
 \n
@@ -59,8 +56,6 @@
 \nOm TwoSpace te resetten en opnieuw te beginnen, kun je de gegevens van TwoSpace wissen in Instellingen.</string>
     <string name="service_auto_freeze_now">Nu bevriezen</string>
     <string name="app_installing">Installeren...</string>
-    <string name="fragment_profile_main">Hoofd</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Bevroren] %s</string>
     <string name="batch_operation">Batchbewerking</string>
     <string name="clone_to_work_profile">Kloon naar TwoSpace (Werkprofiel)</string>

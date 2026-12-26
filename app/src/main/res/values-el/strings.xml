@@ -11,7 +11,6 @@
     <string name="freeze_all">Πάγωσε ομαδικά</string>
     <string name="freeze_all_shortcut">Πάγωσε</string>
     <string name="install_app_to_profile">Εγκατάσταση APK (αρχείου εφαρμογής) στο TwoSpace</string>
-    <string name="show_all">Εμφάνιση όλων των εφαρμογών</string>
     <string name="documents_ui">Άνοιξε το Περιβάλλον Διαχείρισης Αρχείων (Documents UI)</string>
     <string name="settings">Ρυθμίσεις</string>
     <string name="settings_interaction">Αλληλεπίδραση</string>
@@ -82,11 +81,8 @@
     <string name="request_usage_stats">Το TwoSpace χρειάζεται την άδεια <b>Usage Stats</b> για την πραγματοποίηση αυτής της ενέργειας. Ενεργοποίησε την άδεια <b>και για τις δύο</b> εφαρμογές TwoSpace που θα εμφανιστούν στην επόμενη οθόνη, αφού πατήσεις \"ΟΚ\". Αν αυτό δεν πραγματοποιηθεί, ενδέχεται η εφαρμογή να μην λειτουργήσει σωστά.</string>
     <string name="create_freeze_all_shortcut">Δημιουργία συντόμευσης \"Πάγωσε ομαδικά\"</string>
     <string name="install_app_to_profile_success">Η εγκατάσταση εφαρμογής στο Προφίλ Εργασίας ολοκληρώθηκε.</string>
-    <string name="show_all_warning">Η τροποποίηση εφαρμογών που είναι κρυμμένες από τη λίστα μπορεί να προκαλέσει διαφόρων ειδών προβλήματα. Ωστόσο, αυτή η δυνατότητα μπορεί να είναι χρήσιμη όταν λειτουργικά συστήματα (ROMs) που είναι τροποποιημένα από τον κατασκευαστή δεν ενεργοποιούν αυτόματα όλες τις απαραίτητες εφαρμογές συστήματος στο Προφίλ Εργασίας. Είσαι μόνος σου σε αυτό, αν επιλέξεις να συνεχίσεις.</string>
     <string name="settings_block_contacts_searching_desc">Άρνηση πρόσβασης από το Κύριο Προφίλ στις επαφές του Προφίλ Εργασίας.</string>
     <string name="request_storage_manager">Το TwoSpace χρειάζεται πρόσβαση σε <b>όλα τα αρχεία</b> για τη χρήση της λειτουργίας \"Ευέλικτη διαχείριση αρχείων\". Ενεργοποίησε την άδεια <b>και για τις δύο</b> εφαρμογές TwoSpace που θα εμφανιστούν στην επόμενη οθόνη, αφού πατήσεις \"ΟΚ\".</string>
-    <string name="first_run_alert_cancel">Αντίο</string>
-    <string name="first_run_alert_continue">Συνέχεια</string>
     <string name="device_admin_desc">Υπηρεσία απομόνωσης εφαρμογών</string>
     <string name="setup_wizard_welcome">Καλώς όρισες στο TwoSpace</string>
     <string name="setup_wizard_permissions">Λίγα λόγια σχετικά με τα δικαιώματα της εφαρμογής</string>
@@ -106,8 +102,6 @@
     <string name="service_auto_freeze_title">Αναμονή αυτόματου παγώματος εφαρμογών</string>
     <string name="service_auto_freeze_now">Πάγωσε τώρα</string>
     <string name="app_installing">Εγκατάσταση...</string>
-    <string name="fragment_profile_main">Κύριο</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Παγωμένο] %s</string>
     <string name="service_auto_freeze_desc">Το TwoSpace θα παγώσει αυτόματα εφαρμογές που εκκινούνται με την επιλογή \"Ξεπάγωσε και τρέξε\" την επόμενη φορά που θα κλειδώσει η οθόνη της συσκευής.</string>
 </resources>

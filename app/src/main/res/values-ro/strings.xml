@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">La revedere</string>
-    <string name="first_run_alert_continue">Continuă</string>
     <string name="device_admin_desc">Serviciu de izolare a aplicațiilor</string>
     <string name="settings_auto_freeze_delay">Intarziere Auto Inghetare</string>
     <string name="settings_dont_freeze_foreground">Sariti Aplicatiile din Prim-Plan</string>
@@ -12,7 +10,6 @@
     <string name="clone_success">Aplicatia \"%s\" a fost clonata cu succes</string>
     <string name="settings_dont_freeze_foreground_desc">NU ingheta aplicatiile din Prim-Plan (cu activitate vizibila) cand blocati ecranul. Acest lucru poate fi util pentru aplicatii precum playere de muzica, dar va trebui să le înghetati manual prin „Comandă rapidă de Inghetare Grup(lot)” dupa aceea.</string>
     <string name="provision_finished">Configurarea TwoSpace s-a incheiat. Acum reporniti TwoSpace. Daca TwoSpace nu a pornit automat, il puteți porni din nou manual.</string>
-    <string name="show_all_warning">Manipularea aplicațiilor ascunse din listă ar putea provoca blocări și tot felul de comportamente neașteptate. De asemenea această caracteristică poate fi utilă atunci când ROM-urile defecte personalizate de furnizor nu activează în mod implicit toate aplicațiile de sistem necesare în profilul de lucru. Dacă continuați, sunteți pe cont propriu.</string>
     <string name="settings_cross_profile_file_chooser_desc">Când este activat, veți putea răsfoi / vizualiza / alege / copia fișiere în TwoSpace din profilul principal și invers, DOAR prin interfața de utilizare a documentelor (denumită Fișiere sau documente pe launcher-ul dvs.) sau aplicații cu suport pentru interfața de utilizare a documentelor (acestea câștigă numai acces temporar la fișierele pe care le alegeți în interfața de utilizare Documente), în timp ce aparține încă izolării sistemului de fișiere.</string>
     <string name="request_usage_stats">TwoSpace are nevoie de permisiunea <b> Statistici de utilizare </b> pentru a face acest lucru. Activați permisiunea pentru <b> AMBELE </b> aplicații TwoSpace afișate în casetă de dialog după ce apăsați „Ok”. În caz contrar, această caracteristică nu va funcționa corect.</string>
     <string name="request_system_alert">TwoSpace trebuie să <b> Afiseze peste alte aplicații </b> pentru ca File Shuttle să funcționeze corect. Vă rugăm să activați permisiunea pentru <b> AMBELE </b> (Principal / Lucru) aplicații TwoSpace afișate în caseta de dialog după ce apăsați „Ok”. Această permisiune este utilizată pentru a porni serviciile File Shuttle în fundal.</string>
@@ -25,7 +22,6 @@
     <string name="service_auto_freeze_desc">TwoSpace va îngheța automat aplicațiile lansate din „Deblocați și lansați” la următorul eveniment de blocare a ecranului.</string>
     <string name="service_auto_freeze_now">Îngheață acum</string>
     <string name="app_installing">Se instalează ...</string>
-    <string name="fragment_profile_main">Principal</string>
     <string name="list_item_disabled">[S-a Inghetat] %s</string>
     <string name="clone_to_work_profile">Clonați la TwoSpace (profilul de lucru)</string>
     <string name="uninstall_app">Dezinstalați</string>
@@ -40,13 +36,11 @@
     <string name="settings_interaction">Interacţiune</string>
     <string name="settings_cross_profile_file_chooser">Tranzit de fișiere</string>
     <string name="device_admin_explanation">TwoSpace trebuie să devină Administrator de Dispozitiv pentru a-și îndeplini sarcinile de izolare.</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="clone_to_main_profile">Clonați la Profilul Principal</string>
     <string name="auto_freeze">Înghețare Automată</string>
     <string name="allow_cross_profile_widgets">Permiteți widgeturile în Profilul Principal</string>
     <string name="freeze_all">Înghețare in Grup(lot)</string>
     <string name="install_app_to_profile_success">Instalarea aplicației a fost finalizată în Profilul de Lucru.</string>
-    <string name="show_all">Afișați toate Aplicațiile</string>
     <string name="documents_ui">Deschideți Interfața de Utilizare a Documentelor</string>
     <string name="work_mode_disabled">Se pare că ați dezactivat Profilul de Lucru în timp ce porniți TwoSpace. Dacă l-ați activat acum, porniți din nou TwoSpace.</string>
     <string name="request_storage_manager">TwoSpace are nevoie de acces la <b> Toate fișierele </b> pentru File Shuttle. Vă rugăm să activați permisiunea pentru <b> AMBELE </b> (Principal/ Lucru) aplicații TwoSpace afișate în caseta de dialog după ce apăsați „Ok”.</string>

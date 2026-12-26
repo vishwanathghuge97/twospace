@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="first_run_alert_cancel">Выйти</string>
-    <string name="first_run_alert_continue">Продолжить</string>
     <string name="device_admin_desc">Служба изоляции приложений</string>
     <string name="device_admin_explanation">TwoSpace требуется стать администратором устройства, чтобы управлять изоляцией.</string>
     <string name="service_title">Служба TwoSpace</string>
     <string name="service_desc">TwoSpace запущен …</string>
-    <string name="fragment_profile_main">Основной</string>
-    <string name="fragment_profile_work">TwoSpace</string>
     <string name="list_item_disabled">[Заморожено] %s</string>
     <string name="clone_to_work_profile">Клонировать в TwoSpace</string>
     <string name="clone_to_main_profile">Клонировать в осн. профиль</string>
@@ -48,7 +44,6 @@
     <string name="service_auto_freeze_title">Ожидание автозаморозки</string>
     <string name="service_auto_freeze_now">Заморозить</string>
     <string name="batch_operation">Выбрать несколько</string>
-    <string name="show_all">Все приложения</string>
     <string name="settings_cross_profile_file_chooser">Перенос файлов</string>
     <string name="documents_ui">Открыть проводник</string>
     <string name="settings_interaction">Взаимодействие</string>
@@ -65,7 +60,6 @@
     <string name="settings_block_contacts_searching">Не отслеживать контакты</string>
     <string name="settings_block_contacts_searching_desc">Запретить получение доступа к контактам рабочего профиля из основного профиля.</string>
     <string name="settings_cross_profile_file_chooser_desc">Если включено, вы сможете искать/просматривать/выбирать/копировать файлы в TwoSpace из рабочего профиля и обратно ТОЛЬКО через системный менеджер файлов (он называется \"Файлы\" или \"Документы\" на вашем устройстве) или через приложения, поддерживающие Documents UI (с помощью них возможно получить лишь временный доступ к файлам), при этом изоляция файловой системы останется нетронутой.</string>
-    <string name="show_all_warning">Управление скрытыми в списке приложениями может привести к разного рода нестабильностям и сбоям, однако эта функция может оказаться полезной в случаях, когда в некачественно настроенных производителем прошивках не включены все необходимые системные приложения в рабочем профиле по умолчанию. Продолжайте на свой страх и риск.</string>
     <string name="settings_dont_freeze_foreground">Пропускать активные приложения</string>
     <string name="settings_dont_freeze_foreground_desc">Не замораживать приложение на переднем плане при блокировке экрана. Это может быть полезно для приложений типа аудиопроигрывателя, но вам придётся вручную замораживать их через ярлык \"Групповая заморозка\".</string>
     <string name="request_system_alert">TwoSpace необходимо разрешение на <b>отображение поверх других приложений</b> для того, чтобы функция переноса файлов работала корректно. Пожалуйста, дайте разрешение приложениям TwoSpace в <b>ОБОИХ</b> профилях (основном и рабочем) в диалогах, которые появятся после того, как вы нажмёте \"OK\". Это разрешение необходимо для того, чтобы перенос файлов мог работать в фоновом режиме.</string>

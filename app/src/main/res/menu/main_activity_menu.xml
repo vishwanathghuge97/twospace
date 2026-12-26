@@ -26,10 +26,4 @@
         android:visible="false"
         app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_show_system"
-        android:checkable="true"
-        android:checked="false"
-        android:title="@string/menu_show_system"
-        app:showAsAction="never" />
 </menu>

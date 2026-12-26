@@ -52,15 +52,30 @@
         <item name="android:background">@color/ts_bg</item>
     </style>
 
-    <style name="TS.Dialog.Alert" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+    <style name="TS.Dialog.Alert" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
         <item name="colorAccent">@color/ts_primary</item>
         <item name="colorPrimary">@color/ts_primary</item>
+        <item name="colorPrimaryVariant">@color/ts_primary</item>
+        <item name="colorOnPrimary">@color/ts_on_primary</item>
+        <item name="colorSurface">@color/ts_surface</item>
+        <item name="colorOnSurface">@color/ts_text</item>
+        <item name="colorOnSurfaceVariant">@color/ts_text_secondary</item>
         <item name="android:windowBackground">@drawable/ts_bg_dialog</item>
         <item name="android:colorBackground">@color/ts_surface</item>
         <item name="android:backgroundDimAmount">0.45</item>
         <item name="android:textColorPrimary">@color/ts_text</item>
         <item name="android:textColorSecondary">@color/ts_text_secondary</item>
         <item name="android:textColorAlertDialogListItem">@color/ts_text</item>
+        <item name="buttonBarButtonStyle">@style/TS.Dialog.Button</item>
+        <item name="buttonBarPositiveButtonStyle">@style/TS.Dialog.Button</item>
+        <item name="buttonBarNegativeButtonStyle">@style/TS.Dialog.Button</item>
+        <item name="buttonBarNeutralButtonStyle">@style/TS.Dialog.Button</item>
+    </style>
+
+    <style name="TS.Dialog.Button" parent="Widget.MaterialComponents.Button.TextButton.Dialog.Flush">
+        <item name="android:textColor">@color/ts_primary</item>
+        <item name="iconTint">@color/ts_primary</item>
+        <item name="rippleColor">@color/ts_ripple</item>
     </style>
 
     <!-- Kept for compatibility with existing dialog callers -->

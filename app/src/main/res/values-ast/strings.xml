@@ -6,8 +6,6 @@
     <string name="msg_device_unsupported">Negóse\'l permisu o\'l preséu nun ta sofitáu</string>
     <string name="work_profile_not_found">Nun s\'atopó\'l perfil de trabayu. Volvi aniciar l\'aplicación pa volver fornir el perfil, por favor.</string>
     <string name="work_profile_provision_failed">Nun pue fornise\'l perfil de trabayu. Pues volver tentalo reaniciando TwoSpace.</string>
-    <string name="first_run_alert_cancel">Marchar d\'equí</string>
-    <string name="first_run_alert_continue">Siguir</string>
     <string name="device_admin_desc">Serviciu d\'aislamientu d\'aplicaciones</string>
     <string name="device_admin_explanation">TwoSpace ha convertise n\'alministrador del preséu pa facer les xeres d\'aislamientu.</string>
     <string name="setup_wizard_welcome">Afáyate en TwoSpace</string>
@@ -48,8 +46,6 @@
     <string name="service_auto_freeze_desc">TwoSpace va desactivar les aplicaciones llanzaes dende «Activar y llanzar» la próxima vegada que se bloquie la pantalla.</string>
     <string name="service_auto_freeze_now">Desactivar agora</string>
     <string name="app_installing">Instalando…</string>
-    <string name="fragment_profile_main">Perfil principal</string>
-    <string name="fragment_profile_work">Perfil aisláu</string>
     <string name="list_item_disabled">[Desactivóse] %s</string>
     <string name="batch_operation">Operación per llotes</string>
     <string name="clone_to_work_profile">Clonar al perfil aisláu</string>
@@ -68,8 +64,6 @@
     <string name="freeze_all_shortcut">Desactivación</string>
     <string name="install_app_to_profile">Instalar una APK en TwoSpace</string>
     <string name="install_app_to_profile_success">La instalación d\'aplicaciones nel perfil de trabayu finó.</string>
-    <string name="show_all">Amosar toles aplicaciones</string>
-    <string name="show_all_warning">Maricar les aplicaciones que s\'anubren pue causar casques y comportamientos inesperaos. Por embargu, esta carauterística pue ser útil cuando, por defeutu, una ROM nun activa toles aplicaciones precises nel perfil de trabayu. Si sigues, failo baxo la to responsabilidá.</string>
     <string name="documents_ui">Abrir la interfaz de Documentos</string>
     <string name="settings">Axustes</string>
     <string name="settings_interaction">Interaición</string>
