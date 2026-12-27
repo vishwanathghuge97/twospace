@@ -12,7 +12,7 @@
 
     <string name="wizard_good_to_know_title">Good to know</string>
     <string name="wizard_bullet_good_1">Android creates a separate space that TwoSpace manages</string>
-    <string name="wizard_bullet_good_2">Extra features ask for access only when you turn them on</string>
+    <string name="wizard_bullet_good_2">Google accounts are separate in Second space — sign in again there</string>
     <string name="wizard_bullet_good_3">Some phone brands block a second space</string>
 
     <string name="wizard_please_wait_title">Setting up your Second space…</string>

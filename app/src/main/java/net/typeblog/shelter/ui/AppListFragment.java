@@ -1,7 +1,6 @@
 package net.typeblog.shelter.ui;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -10,13 +9,11 @@ import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.RemoteException;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -42,10 +39,7 @@ import net.typeblog.shelter.util.AuthenticationUtility;
 import net.typeblog.shelter.util.LocalStorageManager;
 import net.typeblog.shelter.util.Utility;
 
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 public class AppListFragment extends BaseFragment {
@@ -56,13 +50,7 @@ public class AppListFragment extends BaseFragment {
     private boolean mIsRemote = false;
     private boolean mRefreshing = false;
     private Drawable mDefaultIcon = null;
-
-    // Cache of allowed Cross-profile widget providers
-    // Only useful if this fragment manages the work profile
-    private Set<String> mCrossProfileWidgetProviders = new HashSet<>();
-
-    // Packages allowed to interact across profiles
-    private Set<String> mCrossProfilePackages = new HashSet<>();
+    private BottomSheetDialog mActionsDialog = null;
 
     // Views
     private RecyclerView mList = null;
@@ -73,6 +61,8 @@ public class AppListFragment extends BaseFragment {
     private TextView mEmptyTitle = null;
     private TextView mEmptyMessage = null;
     private View mEmptyAction = null;
+    private View mEmptySecondaryAction = null;
+    private TextView mEmptyNote = null;
     private View mEmptySearchAction = null;
     private boolean mHasLoaded = false;
     private boolean mLoadFailed = false;
@@ -136,11 +126,26 @@ public class AppListFragment extends BaseFragment {
         if (!(getActivity() instanceof MainActivity)) return false;
         IShelterService service = ((MainActivity) getActivity()).getService(mIsRemote);
         if (service == null) return false;
+        try {
+            if (!service.asBinder().pingBinder()) return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
         mService = service;
         if (mAdapter != null) {
             mAdapter.setService(service);
         }
         return true;
+    }
+
+    private void showToast(int resId) {
+        if (!isAdded() || getContext() == null) return;
+        Toast.makeText(getContext(), resId, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showToast(String text) {
+        if (!isAdded() || getContext() == null) return;
+        Toast.makeText(getContext(), text, Toast.LENGTH_SHORT).show();
     }
 
     /** Called by MainActivity once both profile services are bound. */
@@ -183,6 +188,13 @@ public class AppListFragment extends BaseFragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        if (mActionsDialog != null) {
+            try {
+                mActionsDialog.dismiss();
+            } catch (RuntimeException ignored) {
+            }
+            mActionsDialog = null;
+        }
         mRefreshing = false;
         mHasLoaded = false;
         mLoadFailed = false;
@@ -194,6 +206,8 @@ public class AppListFragment extends BaseFragment {
         mEmptyTitle = null;
         mEmptyMessage = null;
         mEmptyAction = null;
+        mEmptySecondaryAction = null;
+        mEmptyNote = null;
         mEmptySearchAction = null;
     }
 
@@ -222,6 +236,8 @@ public class AppListFragment extends BaseFragment {
         mEmptyTitle = view.findViewById(R.id.fragment_empty_title);
         mEmptyMessage = view.findViewById(R.id.fragment_empty_message);
         mEmptyAction = view.findViewById(R.id.fragment_empty_action);
+        mEmptySecondaryAction = view.findViewById(R.id.fragment_empty_secondary_action);
+        mEmptyNote = view.findViewById(R.id.fragment_empty_note);
         mEmptySearchAction = view.findViewById(R.id.fragment_empty_search_action);
 
         mSwipeRefresh.setColorSchemeResources(R.color.ts_primary);
@@ -239,7 +255,8 @@ public class AppListFragment extends BaseFragment {
 
         mSwipeRefresh.setOnRefreshListener(this::refresh);
         mEmptyAction.setOnClickListener(v -> onEmptyActionClicked());
-        mEmptySearchAction.setOnClickListener(v -> onEmptyActionClicked());
+        mEmptySecondaryAction.setOnClickListener(v -> onEmptySecondaryActionClicked());
+        mEmptySearchAction.setOnClickListener(v -> clearSearch());
 
         return view;
     }
@@ -253,6 +270,8 @@ public class AppListFragment extends BaseFragment {
             mEmptyMessage.setText(R.string.main_load_error_body);
             ((TextView) mEmptyAction).setText(R.string.main_load_error_action);
             mEmptyAction.setVisibility(View.VISIBLE);
+            mEmptySecondaryAction.setVisibility(View.GONE);
+            mEmptyNote.setVisibility(View.GONE);
             mEmptySearchAction.setVisibility(View.GONE);
             return;
         }
@@ -267,11 +286,17 @@ public class AppListFragment extends BaseFragment {
                 mEmptyMessage.setText(R.string.main_empty_work_body);
                 ((TextView) mEmptyAction).setText(R.string.main_empty_work_action);
                 mEmptyAction.setVisibility(View.VISIBLE);
+                ((TextView) mEmptySecondaryAction).setText(R.string.main_empty_work_go_personal);
+                mEmptySecondaryAction.setVisibility(View.VISIBLE);
+                mEmptyNote.setText(R.string.main_empty_work_note);
+                mEmptyNote.setVisibility(View.VISIBLE);
                 mEmptySearchAction.setVisibility(View.GONE);
             } else {
                 mEmptyTitle.setText(R.string.main_empty_title);
                 mEmptyMessage.setText(R.string.main_empty_body);
                 mEmptyAction.setVisibility(View.GONE);
+                mEmptySecondaryAction.setVisibility(View.GONE);
+                mEmptyNote.setVisibility(View.GONE);
                 mEmptySearchAction.setVisibility(View.GONE);
             }
         } else if (shown == 0) {
@@ -279,6 +304,8 @@ public class AppListFragment extends BaseFragment {
             mEmptyTitle.setText(getString(R.string.main_empty_search_title, mAdapter.getSearchQuery()));
             mEmptyMessage.setText(R.string.main_empty_search_body);
             mEmptyAction.setVisibility(View.GONE);
+            mEmptySecondaryAction.setVisibility(View.GONE);
+            mEmptyNote.setVisibility(View.GONE);
             mEmptySearchAction.setVisibility(View.VISIBLE);
         } else {
             mEmptyState.setVisibility(View.GONE);
@@ -294,15 +321,26 @@ public class AppListFragment extends BaseFragment {
             refresh();
             return;
         }
+        if (mAdapter == null || !(getActivity() instanceof MainActivity)) return;
+        if (mAdapter.getTotalCount() == 0 && mIsRemote) {
+            ((MainActivity) getActivity()).pickApkToInstall();
+        }
+    }
+
+    private void onEmptySecondaryActionClicked() {
+        if (mAdapter == null || !(getActivity() instanceof MainActivity)) return;
         if (mAdapter.getTotalCount() == 0 && mIsRemote) {
             ((MainActivity) getActivity()).selectTab(false);
-        } else {
-            Intent intent = new Intent(MainActivity.BROADCAST_SEARCH_FILTER_CHANGED);
-            intent.putExtra("text", "");
-            LocalBroadcastManager.getInstance(getContext()).sendBroadcast(intent);
-            LocalBroadcastManager.getInstance(getContext())
-                    .sendBroadcast(new Intent(MainActivity.BROADCAST_CLEAR_SEARCH));
         }
+    }
+
+    private void clearSearch() {
+        if (!isAdded() || getContext() == null) return;
+        LocalBroadcastManager manager = LocalBroadcastManager.getInstance(getContext());
+        Intent intent = new Intent(MainActivity.BROADCAST_SEARCH_FILTER_CHANGED);
+        intent.putExtra("text", "");
+        manager.sendBroadcast(intent);
+        manager.sendBroadcast(new Intent(MainActivity.BROADCAST_CLEAR_SEARCH));
     }
 
     private void pauseAllShownApps() {
@@ -310,15 +348,20 @@ public class AppListFragment extends BaseFragment {
         // Pause all unpaused non-system Second space apps, even while a search
         // filter is active (the action is not limited to the visible rows).
         int count = mAdapter.getTotalCount();
+        int attempted = 0;
+        int failed = 0;
         for (int i = 0; i < count; i++) {
             ApplicationInfoWrapper app = mAdapter.getOrigItem(i);
             if (app.isSystem() || app.isHidden()) continue;
+            attempted++;
             try {
-                mService.freezeApp(app);
-            } catch (RemoteException ignored) {
+                if (!mService.freezeApp(app)) failed++;
+            } catch (RemoteException | RuntimeException e) {
+                failed++;
             }
         }
-        Toast.makeText(getContext(), R.string.toast_all_paused, Toast.LENGTH_SHORT).show();
+        if (attempted == 0) return;
+        showToast(failed > 0 ? R.string.toast_action_failed : R.string.toast_all_paused);
         refresh();
     }
 
@@ -345,6 +388,8 @@ public class AppListFragment extends BaseFragment {
         if (mAdapter == null || mRefreshing || mSwipeRefresh == null) return;
         if (!ensureService()) {
             // Services are still binding; MainActivity calls onHostServicesReady().
+            // Stop the pull-to-refresh spinner so it never spins forever.
+            mSwipeRefresh.setRefreshing(false);
             return;
         }
         mRefreshing = true;
@@ -354,41 +399,27 @@ public class AppListFragment extends BaseFragment {
             mService.getApps(new IGetAppsCallback.Stub() {
                 @Override
                 public void callback(List<ApplicationInfoWrapper> apps) {
-                    final List<String> widgetProviders = new ArrayList<>();
-                    final List<String> crossProfilePackages = new ArrayList<>();
-                    if (mIsRemote) {
-                        // Update the cross-profile packages / widget providers list
-                        try {
-                            widgetProviders.addAll(mService.getCrossProfileWidgetProviders());
-
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                                crossProfilePackages.addAll(mService.getCrossProfilePackages());
-                        } catch (RemoteException ignored) {
-
-                        }
+                    if (apps == null) {
+                        showLoadFailed();
+                        return;
                     }
-
                     runOnUiThreadIfAlive(() -> {
-                        if (mIsRemote) {
-                            mCrossProfileWidgetProviders.clear();
-                            mCrossProfileWidgetProviders.addAll(widgetProviders);
-                            mCrossProfilePackages.clear();
-                            mCrossProfilePackages.addAll(crossProfilePackages);
-                        }
                         mSwipeRefresh.setRefreshing(false);
                         mHasLoaded = true;
                         mLoadFailed = false;
                         mLoadingView.setVisibility(View.GONE);
                         mList.setVisibility(View.VISIBLE);
                         mAdapter.setData(apps);
-                        ((MainActivity) getActivity()).onAppCount(mIsRemote, apps.size());
+                        if (getActivity() instanceof MainActivity) {
+                            ((MainActivity) getActivity()).onAppCount(mIsRemote, apps.size());
+                        }
                         mRefreshing = false;
                         updateEmptyState();
                         updateWorkPausableCount();
                     });
                 }
             });
-        } catch (RemoteException e) {
+        } catch (RemoteException | RuntimeException e) {
             showLoadFailed();
         }
     }
@@ -410,8 +441,23 @@ public class AppListFragment extends BaseFragment {
     }
 
     private void showAppActionsSheet(final ApplicationInfoWrapper app) {
-        if (!ensureService()) return;
+        if (!isAdded() || getActivity() == null) return;
+        if (!ensureService()) {
+            showToast(R.string.toast_action_failed);
+            return;
+        }
+        if (mActionsDialog != null) {
+            try {
+                mActionsDialog.dismiss();
+            } catch (RuntimeException ignored) {
+            }
+            mActionsDialog = null;
+        }
         final BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
+        mActionsDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (mActionsDialog == dialog) mActionsDialog = null;
+        });
         View sheet = LayoutInflater.from(requireContext()).inflate(R.layout.sheet_app_actions, null);
         dialog.setContentView(sheet);
 
@@ -428,13 +474,13 @@ public class AppListFragment extends BaseFragment {
             mService.loadIcon(app, new ILoadIconCallback.Stub() {
                 @Override
                 public void callback(Bitmap icon) {
-                    if (!isAdded() || getActivity() == null) return;
+                    if (icon == null || !isAdded() || getActivity() == null) return;
                     getActivity().runOnUiThread(() -> {
-                        if (isAdded()) appIcon.setImageBitmap(icon);
+                        if (isAdded() && icon != null) appIcon.setImageBitmap(icon);
                     });
                 }
             });
-        } catch (RemoteException ignored) {
+        } catch (RemoteException | RuntimeException ignored) {
         }
 
         final View openButton = sheet.findViewById(R.id.sheet_btn_open);
@@ -442,12 +488,17 @@ public class AppListFragment extends BaseFragment {
             // Second space apps need the work-profile flow to unfreeze and launch.
             openButton.setOnClickListener(v -> {
                 dialog.dismiss();
+                if (!isAdded() || getActivity() == null) return;
                 Intent intent = new Intent(DummyActivity.UNFREEZE_AND_LAUNCH);
-                intent.setComponent(new ComponentName(getContext(), DummyActivity.class));
+                intent.setComponent(new ComponentName(getActivity(), DummyActivity.class));
                 intent.putExtra("packageName", packageName);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 DummyActivity.registerSameProcessRequest(intent);
-                startActivity(intent);
+                try {
+                    startActivity(intent);
+                } catch (RuntimeException e) {
+                    showToast(getString(R.string.launch_app_fail, app.getLabel()));
+                }
             });
         } else {
             // Personal apps belong to this profile: launch them directly.
@@ -460,10 +511,8 @@ public class AppListFragment extends BaseFragment {
                     dialog.dismiss();
                     try {
                         startActivity(launchIntent);
-                    } catch (ActivityNotFoundException | SecurityException e) {
-                        Toast.makeText(getContext(),
-                                getString(R.string.launch_app_fail, app.getLabel()),
-                                Toast.LENGTH_SHORT).show();
+                    } catch (RuntimeException e) {
+                        showToast(getString(R.string.launch_app_fail, app.getLabel()));
                     }
                 });
             }
@@ -481,20 +530,22 @@ public class AppListFragment extends BaseFragment {
             pauseCaption.setVisibility(paused ? View.GONE : View.VISIBLE);
             rowPause.setOnClickListener(v -> {
                 dialog.dismiss();
-                if (app.isHidden()) {
-                    try {
-                        mService.unfreezeApp(app);
-                    } catch (RemoteException ignored) {
-                    }
-                    Toast.makeText(getContext(),
-                            getString(R.string.toast_resumed, app.getLabel()), Toast.LENGTH_SHORT).show();
+                if (!ensureService()) {
+                    showToast(R.string.toast_action_failed);
+                    return;
+                }
+                boolean wasPaused = app.isHidden();
+                boolean ok;
+                try {
+                    ok = wasPaused ? mService.unfreezeApp(app) : mService.freezeApp(app);
+                } catch (RemoteException | RuntimeException e) {
+                    ok = false;
+                }
+                if (ok) {
+                    showToast(getString(wasPaused ? R.string.toast_resumed : R.string.toast_paused,
+                            app.getLabel()));
                 } else {
-                    try {
-                        mService.freezeApp(app);
-                    } catch (RemoteException ignored) {
-                    }
-                    Toast.makeText(getContext(),
-                            getString(R.string.toast_paused, app.getLabel()), Toast.LENGTH_SHORT).show();
+                    showToast(R.string.toast_action_failed);
                 }
                 refresh();
             });
@@ -522,77 +573,14 @@ public class AppListFragment extends BaseFragment {
         });
 
         final View rowShortcut = sheet.findViewById(R.id.sheet_row_shortcut);
-        final View dividerBeforeMore = sheet.findViewById(R.id.sheet_divider_before_more);
-        final View moreToggle = sheet.findViewById(R.id.sheet_more_toggle);
-        final View moreOptions = sheet.findViewById(R.id.sheet_more_options);
-        final ImageView moreChevron = sheet.findViewById(R.id.sheet_more_chevron);
         if (mIsRemote) {
             rowShortcut.setVisibility(View.VISIBLE);
             rowShortcut.setOnClickListener(v -> {
                 dialog.dismiss();
                 loadIconAndAddUnfreezeShortcut(app, null);
             });
-            dividerBeforeMore.setVisibility(View.VISIBLE);
-            moreToggle.setVisibility(View.VISIBLE);
-            moreOptions.setVisibility(View.GONE);
-            moreChevron.setRotation(90f);
-            moreToggle.setOnClickListener(v -> {
-                boolean expanded = moreOptions.getVisibility() != View.VISIBLE;
-                moreOptions.setVisibility(expanded ? View.VISIBLE : View.GONE);
-                moreChevron.setRotation(expanded ? 270f : 90f);
-            });
         } else {
             rowShortcut.setVisibility(View.GONE);
-            dividerBeforeMore.setVisibility(View.GONE);
-            moreToggle.setVisibility(View.GONE);
-            moreOptions.setVisibility(View.GONE);
-        }
-
-        final CompoundButton widgetsSwitch = sheet.findViewById(R.id.sheet_widgets_switch);
-        widgetsSwitch.setChecked(mCrossProfileWidgetProviders.contains(packageName));
-        final boolean[] revertingWidgetsSwitch = new boolean[1];
-        widgetsSwitch.setOnCheckedChangeListener((button, isChecked) -> {
-            if (revertingWidgetsSwitch[0]) return;
-            boolean res = false;
-            try {
-                res = mService.setCrossProfileWidgetProviderEnabled(packageName, isChecked);
-            } catch (RemoteException ignored) {
-            }
-            if (res) {
-                if (isChecked) {
-                    mCrossProfileWidgetProviders.add(packageName);
-                } else {
-                    mCrossProfileWidgetProviders.remove(packageName);
-                }
-            } else {
-                revertingWidgetsSwitch[0] = true;
-                widgetsSwitch.setChecked(!isChecked);
-                revertingWidgetsSwitch[0] = false;
-            }
-        });
-        sheet.findViewById(R.id.sheet_row_widgets).setOnClickListener(
-                v -> widgetsSwitch.setChecked(!widgetsSwitch.isChecked()));
-
-        final View rowInteraction = sheet.findViewById(R.id.sheet_row_interaction);
-        final CompoundButton interactionSwitch = sheet.findViewById(R.id.sheet_interaction_switch);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            rowInteraction.setVisibility(View.VISIBLE);
-            interactionSwitch.setChecked(mCrossProfilePackages.contains(packageName));
-            interactionSwitch.setOnCheckedChangeListener((button, isChecked) -> {
-                if (isChecked) {
-                    mCrossProfilePackages.add(packageName);
-                } else {
-                    mCrossProfilePackages.remove(packageName);
-                }
-                try {
-                    mService.setCrossProfilePackages(new ArrayList<>(mCrossProfilePackages));
-                } catch (RemoteException ignored) {
-                }
-            });
-            rowInteraction.setOnClickListener(
-                    v -> interactionSwitch.setChecked(!interactionSwitch.isChecked()));
-        } else {
-            rowInteraction.setVisibility(View.GONE);
         }
 
         final View rowUninstall = sheet.findViewById(R.id.sheet_row_uninstall);
@@ -604,7 +592,11 @@ public class AppListFragment extends BaseFragment {
             installOrUninstall(app, false);
         });
 
-        dialog.show();
+        try {
+            dialog.show();
+        } catch (RuntimeException e) {
+            if (mActionsDialog == dialog) mActionsDialog = null;
+        }
     }
 
     void installOrUninstall(final ApplicationInfoWrapper app, final boolean isInstall) {
@@ -621,7 +613,10 @@ public class AppListFragment extends BaseFragment {
         final IShelterService target = isInstall
                 ? activity.getOtherService(mIsRemote)
                 : (ensureService() ? mService : null);
-        if (target == null) return;
+        if (target == null) {
+            showToast(R.string.toast_action_failed);
+            return;
+        }
 
         try {
             if (isInstall) {
@@ -629,8 +624,8 @@ public class AppListFragment extends BaseFragment {
             } else {
                 target.uninstallApp(app, callback);
             }
-        } catch (RemoteException e) {
-            // TODO: Maybe tell the user?
+        } catch (RemoteException | RuntimeException e) {
+            runOnUiThreadIfAlive(() -> showToast(R.string.toast_action_failed));
         }
     }
 
@@ -648,11 +643,16 @@ public class AppListFragment extends BaseFragment {
             Toast.makeText(getContext(),
                     getString(isInstall ? R.string.toast_cannot_add : R.string.toast_cannot_uninstall),
                     Toast.LENGTH_SHORT).show();
+        } else if (result == ShelterService.RESULT_OPERATION_FAILED) {
+            showToast(R.string.toast_action_failed);
         }
     }
 
     void loadIconAndAddUnfreezeShortcut(final ApplicationInfoWrapper app, final List<ApplicationInfoWrapper> linkedApps) {
-        if (!ensureService()) return;
+        if (!ensureService()) {
+            showToast(R.string.toast_action_failed);
+            return;
+        }
         try {
             // Call the service to load the latest icon
             mService.loadIcon(app, new ILoadIconCallback.Stub() {
@@ -660,14 +660,17 @@ public class AppListFragment extends BaseFragment {
                 public void callback(Bitmap icon) {
                     if (!isAdded() || getActivity() == null || getContext() == null) return;
                     getActivity().runOnUiThread(() -> {
-                        if (isAdded() && getContext() != null) {
-                            addUnfreezeShortcut(app, linkedApps, icon);
+                        if (!isAdded() || getContext() == null) return;
+                        if (icon == null) {
+                            showToast(R.string.toast_action_failed);
+                            return;
                         }
+                        addUnfreezeShortcut(app, linkedApps, icon);
                     });
                 }
             });
-        } catch (RemoteException e) {
-            // Ignore
+        } catch (RemoteException | RuntimeException e) {
+            showToast(R.string.toast_action_failed);
         }
     }
 
@@ -693,8 +696,12 @@ public class AppListFragment extends BaseFragment {
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         // Then tell the launcher to add the shortcut
-        Utility.createLauncherShortcut(getContext(), launchIntent,
-                Icon.createWithBitmap(icon), id,
-                app.getLabel());
+        try {
+            Utility.createLauncherShortcut(getContext(), launchIntent,
+                    Icon.createWithBitmap(icon), id,
+                    app.getLabel());
+        } catch (RuntimeException e) {
+            showToast(R.string.toast_action_failed);
+        }
     }
 }

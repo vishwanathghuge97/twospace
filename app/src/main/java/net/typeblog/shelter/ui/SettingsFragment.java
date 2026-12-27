@@ -255,7 +255,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                         return mServiceWork != null
                                 && mServiceWork.hasAllFileAccessPermission()
                                 && Utility.checkAllFileAccessPermission();
-                    } catch (RemoteException e) {
+                    } catch (RemoteException | RuntimeException e) {
                         return false;
                     }
                 }, R.string.request_storage_manager, Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
@@ -276,7 +276,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                         return mServiceWork != null
                                 && mServiceWork.hasSystemAlertPermission()
                                 && Utility.checkSystemAlertPermission(getContext());
-                    } catch (RemoteException e) {
+                    } catch (RemoteException | RuntimeException e) {
                         return false;
                     }
                 }, R.string.request_system_alert, Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
@@ -307,7 +307,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                     return mServiceWork != null
                             && mServiceWork.hasUsageStatsPermission()
                             && Utility.checkUsageStatsPermission(getContext());
-                } catch (RemoteException e) {
+                } catch (RemoteException | RuntimeException e) {
                     return false;
                 }
             }, R.string.request_usage_stats, Settings.ACTION_USAGE_ACCESS_SETTINGS);

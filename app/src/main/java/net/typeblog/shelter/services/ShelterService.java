@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.RemoteException;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
 
 public class ShelterService extends Service {
     public static final int RESULT_CANNOT_INSTALL_SYSTEM_APP = 100001;
+    public static final int RESULT_OPERATION_FAILED = 100002;
 
     private static final int NOTIFICATION_ID = 0x49a11;
     private DevicePolicyManager mPolicyManager = null;
@@ -76,32 +78,39 @@ public class ShelterService extends Service {
         @Override
         public void getApps(IGetAppsCallback callback) {
             new Thread(() -> {
-                int pmFlags = PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES;
-                List<ApplicationInfoWrapper> list = mPackageManager.getInstalledApplications(pmFlags)
-                        .stream()
-                        .filter((it) -> !it.packageName.equals(getPackageName()))
-                        .filter((it) -> {
-                            boolean isSystem = (it.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-                            boolean isHidden = isHidden(it.packageName);
-                            boolean isInstalled = (it.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
-                            boolean canLaunch = mPackageManager.getLaunchIntentForPackage(it.packageName) != null;
+                List<ApplicationInfoWrapper> list = null;
+                try {
+                    int pmFlags = PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES;
+                    list = mPackageManager.getInstalledApplications(pmFlags)
+                            .stream()
+                            .filter((it) -> !it.packageName.equals(getPackageName()))
+                            .filter((it) -> {
+                                boolean isSystem = (it.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
+                                boolean isHidden = isHidden(it.packageName);
+                                boolean isInstalled = (it.flags & ApplicationInfo.FLAG_INSTALLED) != 0;
+                                boolean canLaunch = mPackageManager.getLaunchIntentForPackage(it.packageName) != null;
 
-                            return (!isSystem && isInstalled) || isHidden || canLaunch;
-                        })
-                        .map(ApplicationInfoWrapper::new)
-                        .map((it) -> it.loadLabel(mPackageManager)
-                                .setHidden(isHidden(it.getPackageName())))
-                        .sorted((x, y) -> {
-                            // Sort hidden apps at the last
-                            if (x.isHidden() && !y.isHidden()) {
-                                return 1;
-                            } else if (!x.isHidden() && y.isHidden()) {
-                                return -1;
-                            } else {
-                                return x.getLabel().compareTo(y.getLabel());
-                            }
-                        })
-                        .collect(Collectors.toList());
+                                return (!isSystem && isInstalled) || isHidden || canLaunch;
+                            })
+                            .map(ApplicationInfoWrapper::new)
+                            .map((it) -> it.loadLabel(mPackageManager)
+                                    .setHidden(isHidden(it.getPackageName())))
+                            .sorted((x, y) -> {
+                                // Sort hidden apps at the last
+                                if (x.isHidden() && !y.isHidden()) {
+                                    return 1;
+                                } else if (!x.isHidden() && y.isHidden()) {
+                                    return -1;
+                                } else {
+                                    return x.getLabel().compareTo(y.getLabel());
+                                }
+                            })
+                            .collect(Collectors.toList());
+                } catch (RuntimeException e) {
+                    // Report an error to the UI with a null list instead of
+                    // leaving it on the loading spinner forever.
+                    Log.w("ShelterService", "Could not load apps", e);
+                }
 
                 try {
                     callback.callback(list);
@@ -114,7 +123,12 @@ public class ShelterService extends Service {
         @Override
         public void loadIcon(ApplicationInfoWrapper info, ILoadIconCallback callback) {
             new Thread(() -> {
-                Bitmap icon = Utility.drawableToBitmap(info.getInfo().loadUnbadgedIcon(mPackageManager));
+                Bitmap icon = null;
+                try {
+                    icon = Utility.drawableToBitmap(info.getInfo().loadUnbadgedIcon(mPackageManager));
+                } catch (RuntimeException e) {
+                    Log.w("ShelterService", "Could not load icon", e);
+                }
 
                 try {
                     callback.callback(icon);
@@ -143,24 +157,36 @@ public class ShelterService extends Service {
                 intent.putExtra("callback", callbackExtra);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 DummyActivity.registerSameProcessRequest(intent);
-                if (mStartActivityProxy != null)
-                    mStartActivityProxy.startActivity(intent);
-            } else {
-                if (mIsProfileOwner) {
-                    // We can only enable system apps in our own profile
-                    mPolicyManager.enableSystemApp(
-                            mAdminComponent,
-                            app.getPackageName());
-
-                    // Also set the hidden state to false.
-                    mPolicyManager.setApplicationHidden(
-                            mAdminComponent,
-                            app.getPackageName(), false);
-
-                    callback.callback(Activity.RESULT_OK);
-                } else {
-                    callback.callback(RESULT_CANNOT_INSTALL_SYSTEM_APP);
+                if (mStartActivityProxy == null) {
+                    callback.callback(RESULT_OPERATION_FAILED);
+                    return;
                 }
+                try {
+                    mStartActivityProxy.startActivity(intent);
+                } catch (RuntimeException | RemoteException e) {
+                    Log.w("ShelterService", "Could not start installer", e);
+                    callback.callback(RESULT_OPERATION_FAILED);
+                }
+            } else {
+                int result = RESULT_CANNOT_INSTALL_SYSTEM_APP;
+                if (mIsProfileOwner) {
+                    try {
+                        // We can only enable system apps in our own profile
+                        mPolicyManager.enableSystemApp(
+                                mAdminComponent,
+                                app.getPackageName());
+
+                        // Also set the hidden state to false.
+                        mPolicyManager.setApplicationHidden(
+                                mAdminComponent,
+                                app.getPackageName(), false);
+                        result = Activity.RESULT_OK;
+                    } catch (RuntimeException e) {
+                        Log.w("ShelterService", "Could not enable system app", e);
+                        result = RESULT_OPERATION_FAILED;
+                    }
+                }
+                callback.callback(result);
             }
         }
 
@@ -182,8 +208,16 @@ public class ShelterService extends Service {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             DummyActivity.registerSameProcessRequest(intent);
-            if (mStartActivityProxy != null)
+            if (mStartActivityProxy == null) {
+                callback.callback(RESULT_OPERATION_FAILED);
+                return;
+            }
+            try {
                 mStartActivityProxy.startActivity(intent);
+            } catch (RuntimeException | RemoteException e) {
+                Log.w("ShelterService", "Could not start installer", e);
+                callback.callback(RESULT_OPERATION_FAILED);
+            }
         }
 
         @Override
@@ -201,40 +235,63 @@ public class ShelterService extends Service {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 DummyActivity.registerSameProcessRequest(intent);
 
-                if (mStartActivityProxy != null)
-                    mStartActivityProxy.startActivity(intent);
-            } else {
-                if (mIsProfileOwner) {
-                    // This is essentially the same as disabling the system app
-                    // There is no way to reverse the "enableSystemApp" operation here
-                    mPolicyManager.setApplicationHidden(
-                            mAdminComponent,
-                            app.getPackageName(), true);
-                    callback.callback(Activity.RESULT_OK);
-                } else {
-                    callback.callback(RESULT_CANNOT_INSTALL_SYSTEM_APP);
+                if (mStartActivityProxy == null) {
+                    callback.callback(RESULT_OPERATION_FAILED);
+                    return;
                 }
+                try {
+                    mStartActivityProxy.startActivity(intent);
+                } catch (RuntimeException | RemoteException e) {
+                    Log.w("ShelterService", "Could not start uninstaller", e);
+                    callback.callback(RESULT_OPERATION_FAILED);
+                }
+            } else {
+                int result = RESULT_CANNOT_INSTALL_SYSTEM_APP;
+                if (mIsProfileOwner) {
+                    try {
+                        // This is essentially the same as disabling the system app
+                        // There is no way to reverse the "enableSystemApp" operation here
+                        mPolicyManager.setApplicationHidden(
+                                mAdminComponent,
+                                app.getPackageName(), true);
+                        result = Activity.RESULT_OK;
+                    } catch (RuntimeException e) {
+                        Log.w("ShelterService", "Could not hide system app", e);
+                        result = RESULT_OPERATION_FAILED;
+                    }
+                }
+                callback.callback(result);
             }
         }
 
         @Override
-        public void freezeApp(ApplicationInfoWrapper app) {
+        public boolean freezeApp(ApplicationInfoWrapper app) {
             if (!mIsProfileOwner)
-                throw new IllegalArgumentException("Cannot freeze app without being profile owner");
-
-            mPolicyManager.setApplicationHidden(
-                    mAdminComponent,
-                    app.getPackageName(), true);
+                return false;
+            try {
+                mPolicyManager.setApplicationHidden(
+                        mAdminComponent,
+                        app.getPackageName(), true);
+                return true;
+            } catch (RuntimeException e) {
+                Log.w("ShelterService", "Could not pause app", e);
+                return false;
+            }
         }
 
         @Override
-        public void unfreezeApp(ApplicationInfoWrapper app) {
+        public boolean unfreezeApp(ApplicationInfoWrapper app) {
             if (!mIsProfileOwner)
-                throw new IllegalArgumentException("Cannot unfreeze app without being profile owner");
-
-            mPolicyManager.setApplicationHidden(
-                    mAdminComponent,
-                    app.getPackageName(), false);
+                return false;
+            try {
+                mPolicyManager.setApplicationHidden(
+                        mAdminComponent,
+                        app.getPackageName(), false);
+                return true;
+            } catch (RuntimeException e) {
+                Log.w("ShelterService", "Could not resume app", e);
+                return false;
+            }
         }
 
         @Override
@@ -255,18 +312,29 @@ public class ShelterService extends Service {
         @Override
         public List<String> getCrossProfileWidgetProviders() {
             if (!mIsProfileOwner)
-                throw new IllegalStateException("Cannot access cross-profile widget providers without being profile owner");
-            return mPolicyManager.getCrossProfileWidgetProviders(mAdminComponent);
+                return new ArrayList<>();
+            try {
+                List<String> providers = mPolicyManager.getCrossProfileWidgetProviders(mAdminComponent);
+                return providers == null ? new ArrayList<>() : providers;
+            } catch (RuntimeException e) {
+                Log.w("ShelterService", "Could not read widget providers", e);
+                return new ArrayList<>();
+            }
         }
 
         @Override
         public boolean setCrossProfileWidgetProviderEnabled(String pkgName, boolean enabled) {
             if (!mIsProfileOwner)
-                throw new IllegalStateException("Cannot access cross-profile widget providers without being profile owner");
-            if (enabled) {
-                return mPolicyManager.addCrossProfileWidgetProvider(mAdminComponent, pkgName);
-            } else {
-                return mPolicyManager.removeCrossProfileWidgetProvider(mAdminComponent, pkgName);
+                return false;
+            try {
+                if (enabled) {
+                    return mPolicyManager.addCrossProfileWidgetProvider(mAdminComponent, pkgName);
+                } else {
+                    return mPolicyManager.removeCrossProfileWidgetProvider(mAdminComponent, pkgName);
+                }
+            } catch (RuntimeException e) {
+                Log.w("ShelterService", "Could not change widget provider", e);
+                return false;
             }
         }
 
@@ -276,21 +344,26 @@ public class ShelterService extends Service {
         }
 
         @Override
-        public List<String> getCrossProfilePackages() throws RemoteException {
-            if (!mIsProfileOwner)
-                throw new IllegalStateException("Cannot access cross-profile packages without being profile owner");
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
-                throw new IllegalStateException("Cross-profile packages support is only available on Android 11 and later");
-            return new ArrayList<>(mPolicyManager.getCrossProfilePackages(mAdminComponent));
+        public List<String> getCrossProfilePackages() {
+            if (!mIsProfileOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+                return new ArrayList<>();
+            try {
+                return new ArrayList<>(mPolicyManager.getCrossProfilePackages(mAdminComponent));
+            } catch (RuntimeException e) {
+                Log.w("ShelterService", "Could not read cross-profile packages", e);
+                return new ArrayList<>();
+            }
         }
 
         @Override
-        public void setCrossProfilePackages(List<String> packages) throws RemoteException {
-            if (!mIsProfileOwner)
-                throw new IllegalStateException("Cannot access cross-profile packages without being profile owner");
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
-                throw new IllegalStateException("Cross-profile packages support is only available on Android 11 and later");
-            mPolicyManager.setCrossProfilePackages(mAdminComponent, new HashSet<>(packages));
+        public void setCrossProfilePackages(List<String> packages) {
+            if (!mIsProfileOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || packages == null)
+                return;
+            try {
+                mPolicyManager.setCrossProfilePackages(mAdminComponent, new HashSet<>(packages));
+            } catch (RuntimeException e) {
+                Log.w("ShelterService", "Could not change cross-profile packages", e);
+            }
         }
     };
 

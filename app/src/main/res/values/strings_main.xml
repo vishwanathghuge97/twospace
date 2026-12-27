@@ -7,8 +7,10 @@
 
     <string name="main_loading">Loading apps…</string>
     <string name="main_empty_work_title">No apps in Second space yet</string>
-    <string name="main_empty_work_body">Open Personal and tap an app to add it to Second space.</string>
-    <string name="main_empty_work_action">Go to Personal</string>
+    <string name="main_empty_work_body">Install an app here, or add one from Personal. Apps in Second space also appear in your Work folder.</string>
+    <string name="main_empty_work_action">Install app in Second space</string>
+    <string name="main_empty_work_go_personal">Go to Personal</string>
+    <string name="main_empty_work_note">Google accounts don\'t carry over from Personal. Sign in inside Second space.</string>
     <string name="main_empty_title">No apps to show</string>
     <string name="main_empty_body">Apps installed in this profile will appear here.</string>
     <string name="main_empty_search_title">No apps match “%1$s”</string>
@@ -26,11 +28,6 @@
     <string name="sheet_add_to_work">Add to Second space</string>
     <string name="sheet_add_to_personal">Add to Personal</string>
     <string name="sheet_create_shortcut">Add home screen shortcut</string>
-    <string name="sheet_more_options">More options</string>
-    <string name="sheet_allow_widgets">Allow widgets in Personal</string>
-    <string name="sheet_allow_widgets_caption">Show this app\'s widgets on your Personal home screen.</string>
-    <string name="sheet_allow_interaction">Open its copy in the other space</string>
-    <string name="sheet_allow_interaction_caption">Lets this app open its copy in the other space.</string>
     <string name="sheet_caption_work_paused">Second space · Paused</string>
     <string name="sheet_uninstall">Uninstall</string>
 
@@ -45,4 +42,5 @@
     <string name="toast_uninstalled">%s uninstalled</string>
     <string name="toast_cannot_add">Can\'t add system apps to the other space.</string>
     <string name="toast_cannot_uninstall">Can\'t uninstall system apps.</string>
+    <string name="toast_action_failed">Couldn\'t do that. Try again.</string>
 </resources>

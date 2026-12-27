@@ -211,18 +211,33 @@ public class MainActivity extends AppCompatActivity {
         // Bind to the ShelterService in work profile
         Intent intent = new Intent(DummyActivity.START_SERVICE);
         intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        Utility.transferIntentToProfile(this, intent);
+        try {
+            Utility.transferIntentToProfile(this, intent);
+        } catch (RuntimeException e) {
+            mStorage.setBoolean(LocalStorageManager.PREF_HAS_SETUP, false);
+            Toast.makeText(this, getString(R.string.work_profile_not_found), Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         mBindWorkService.launch(intent);
     }
 
     private void bindWorkServiceCb(ActivityResult result) {
         if (result.getResultCode() == RESULT_OK && result.getData() != null) {
             Bundle extra = result.getData().getBundleExtra("extra");
-            IBinder binder = extra.getBinder("service");
+            IBinder binder = extra != null ? extra.getBinder("service") : null;
+            if (binder == null) {
+                Toast.makeText(this, getString(R.string.work_mode_disabled), Toast.LENGTH_LONG).show();
+                finish();
+                return;
+            }
             mServiceWork = IShelterService.Stub.asInterface(binder);
             registerStartActivityProxies();
             startKiller();
             buildView();
+        } else {
+            Toast.makeText(this, getString(R.string.work_mode_disabled), Toast.LENGTH_LONG).show();
+            finish();
         }
     }
 
@@ -404,7 +419,9 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         } catch (RemoteException e) {
-            throw new RuntimeException(e);
+            // The work-profile service died while binding. Keep the UI usable;
+            // calls that need it fail softly and show a toast.
+            android.util.Log.w("MainActivity", "Could not register activity proxies", e);
         }
     }
 
@@ -450,19 +467,6 @@ public class MainActivity extends AppCompatActivity {
         stopService(new Intent(this, KillerService.class));
 
         Utility.killShelterServices(mServiceMain, mServiceWork);
-    }
-
-    @Override
-    public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_BACKGROUND && mServiceMain != null) {
-            // We actually do not need to be in the background at all
-            // (except when we are still waiting for provision to finish)
-            // Just.. do not keep me at all.. please.
-            // This is a dirty hack to ensure that the foreground service in work profile
-            // will be killed along with this activity
-            finish();
-        }
     }
 
     @Override
@@ -539,18 +543,34 @@ public class MainActivity extends AppCompatActivity {
                     .sendBroadcast(new Intent(AppListFragment.BROADCAST_PAUSE_ALL));
             return true;
         } else if (itemId == R.id.menu_install_in_work) {
-            mSelectApk.launch(null);
+            pickApkToInstall();
             return true;
         } else {
             return super.onOptionsItemSelected(item);
         }
     }
 
+    void pickApkToInstall() {
+        if (mServiceWork == null) {
+            Toast.makeText(this, R.string.install_app_to_profile_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            mSelectApk.launch(null);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.install_app_to_profile_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void onApkSelected(Uri uri) {
-        if (uri == null || mServiceWork == null) return;
-        UriForwardProxy proxy = new UriForwardProxy(getApplicationContext(), uri);
+        if (uri == null) return;
+        if (mServiceWork == null) {
+            Toast.makeText(this, R.string.install_app_to_profile_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
 
         try {
+            UriForwardProxy proxy = new UriForwardProxy(getApplicationContext(), uri);
             mServiceWork.installApk(proxy, new IAppInstallCallback.Stub() {
                 @Override
                 public void callback(int result) {
@@ -567,8 +587,8 @@ public class MainActivity extends AppCompatActivity {
                     });
                 }
             });
-        } catch (RemoteException e) {
-            // Well, I don't know what to do then
+        } catch (RemoteException | RuntimeException e) {
+            Toast.makeText(this, R.string.install_app_to_profile_failed, Toast.LENGTH_LONG).show();
         }
     }
 }

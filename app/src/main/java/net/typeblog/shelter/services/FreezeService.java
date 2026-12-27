@@ -183,7 +183,11 @@ public class FreezeService extends Service {
                 }
 
                 if (shouldFreeze) {
-                    dpm.setApplicationHidden(adminComponent, app, true);
+                    try {
+                        dpm.setApplicationHidden(adminComponent, app, true);
+                    } catch (RuntimeException ignored) {
+                        // One app failing must not stop the rest from pausing
+                    }
                 }
             }
             sAppToFreeze.clear();

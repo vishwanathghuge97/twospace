@@ -41,7 +41,7 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
         }
 
         void onClick() {
-            if (mIndex == -1) return;
+            if (mIndex < 0 || mIndex >= mList.size()) return;
             if (mAppActionHandler != null) {
                 mAppActionHandler.onAppAction(mList.get(mIndex));
             }
@@ -73,8 +73,11 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
                         mService.loadIcon(info, new ILoadIconCallback.Stub() {
                             @Override
                             public void callback(Bitmap icon) {
+                                if (icon == null) return;
                                 if (index == mIndex) {
-                                    mHandler.post(() -> mIcon.setImageBitmap(icon));
+                                    mHandler.post(() -> {
+                                        if (index == mIndex) mIcon.setImageBitmap(icon);
+                                    });
                                 }
 
                                 synchronized (AppListAdapter.class) {
@@ -82,8 +85,8 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
                                 }
                             }
                         });
-                    } catch (RemoteException e) {
-                        // Do Nothing
+                    } catch (RemoteException | RuntimeException e) {
+                        // Keep the default icon; the list stays usable.
                     }
                 }
             }

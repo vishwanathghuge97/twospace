@@ -15,13 +15,24 @@ import net.typeblog.shelter.util.Utility;
 // Since we need to kill the process inside work profile
 // when the app is closed by any means, we have to ensure
 // its being killed in every possible circumstance.
+//
+// Cleanup only happens when the task is removed (recents swipe)
+// or when this service/activity is destroyed. Do NOT kill on
+// onTrimMemory(TRIM_MEMORY_BACKGROUND): opening the system file
+// picker, package installer or Settings puts TwoSpace in the
+// background, and killing services there closes the app and drops
+// the activity result when the user comes back.
 public class KillerService extends Service {
     private IShelterService mServiceMain = null;
     private IShelterService mServiceWork = null;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Bundle extras = intent.getBundleExtra("extra");
+        Bundle extras = intent != null ? intent.getBundleExtra("extra") : null;
+        if (extras == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         mServiceMain = IShelterService.Stub.asInterface(extras.getBinder("main"));
         mServiceWork = IShelterService.Stub.asInterface(extras.getBinder("work"));
         return START_REDELIVER_INTENT;
@@ -31,14 +42,6 @@ public class KillerService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
-    }
-
-    @Override
-    public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_BACKGROUND) {
-            killEverything();
-        }
     }
 
     @Override

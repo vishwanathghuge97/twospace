@@ -18,8 +18,8 @@ interface IShelterService {
     void installApp(in ApplicationInfoWrapper app, IAppInstallCallback callback);
     void installApk(in UriForwardProxy uri, IAppInstallCallback callback);
     void uninstallApp(in ApplicationInfoWrapper app, IAppInstallCallback callback);
-    void freezeApp(in ApplicationInfoWrapper app);
-    void unfreezeApp(in ApplicationInfoWrapper app);
+    boolean freezeApp(in ApplicationInfoWrapper app);
+    boolean unfreezeApp(in ApplicationInfoWrapper app);
     boolean hasUsageStatsPermission();
     boolean hasSystemAlertPermission();
     boolean hasAllFileAccessPermission();

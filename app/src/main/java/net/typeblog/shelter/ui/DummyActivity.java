@@ -601,8 +601,8 @@ public class DummyActivity extends Activity {
                     IAppInstallCallback callback = IAppInstallCallback.Stub.asInterface(binder);
                     try {
                         callback.callback(resultCode);
-                    } catch (RemoteException e) {
-                        // do nothing
+                    } catch (RemoteException | RuntimeException e) {
+                        // The caller went away; never crash the installer callback
                     }
                 }
             }
@@ -652,23 +652,29 @@ public class DummyActivity extends Activity {
                 return;
             }
             Intent intent = new Intent(UNFREEZE_AND_LAUNCH);
-            Utility.transferIntentToProfile(this, intent);
-            intent.putExtra("packageName", packageName);
-            // Auto-pause covers every app opened from TwoSpace when the setting is on
-            boolean shouldFreeze = SettingsManager.getInstance().getAutoFreezeServiceEnabled();
-            intent.putExtra("shouldFreeze", shouldFreeze);
-            if (linkedPackagesCsv != null) {
-                // Multiple apps should be unfrozen here
-                String[] packages = linkedPackagesCsv.split(",");
-                boolean[] packagesShouldFreeze = new boolean[packages.length];
-                for (int i = 0; i < packages.length; i++) {
-                    // Apps in linkedPackages may also need to be auto-frozen
-                    packagesShouldFreeze[i] = shouldFreeze;
+            try {
+                Utility.transferIntentToProfile(this, intent);
+                intent.putExtra("packageName", packageName);
+                // Auto-pause covers every app opened from TwoSpace when the setting is on
+                boolean shouldFreeze = SettingsManager.getInstance().getAutoFreezeServiceEnabled();
+                intent.putExtra("shouldFreeze", shouldFreeze);
+                if (linkedPackagesCsv != null) {
+                    // Multiple apps should be unfrozen here
+                    String[] packages = linkedPackagesCsv.split(",");
+                    boolean[] packagesShouldFreeze = new boolean[packages.length];
+                    for (int i = 0; i < packages.length; i++) {
+                        // Apps in linkedPackages may also need to be auto-frozen
+                        packagesShouldFreeze[i] = shouldFreeze;
+                    }
+                    intent.putExtra("linkedPackages", packages);
+                    intent.putExtra("linkedPackagesShouldFreeze", packagesShouldFreeze);
                 }
-                intent.putExtra("linkedPackages", packages);
-                intent.putExtra("linkedPackagesShouldFreeze", packagesShouldFreeze);
+                startActivity(intent);
+            } catch (RuntimeException e) {
+                // Work profile removed/unavailable or launcher refused: fail softly
+                Toast.makeText(this, getString(R.string.launch_app_fail, packageName),
+                        Toast.LENGTH_SHORT).show();
             }
-            startActivity(intent);
             finish();
             return;
         }
@@ -680,9 +686,13 @@ public class DummyActivity extends Activity {
             for (int i = 0; i < packages.length; i++) {
                 if (!isSafePackageName(packages[i])) continue;
                 // Unfreeze everything
-                mPolicyManager.setApplicationHidden(
-                        new ComponentName(this, ShelterDeviceAdminReceiver.class),
-                        packages[i], false);
+                try {
+                    mPolicyManager.setApplicationHidden(
+                            new ComponentName(this, ShelterDeviceAdminReceiver.class),
+                            packages[i], false);
+                } catch (RuntimeException ignored) {
+                    // Keep launching the main app even if a linked app fails
+                }
                 // Register freeze service
                 if (packagesShouldFreeze != null && i < packagesShouldFreeze.length
                         && packagesShouldFreeze[i]) {
@@ -698,34 +708,52 @@ public class DummyActivity extends Activity {
         }
 
         // Unfreeze the app first
-        mPolicyManager.setApplicationHidden(
-                new ComponentName(this, ShelterDeviceAdminReceiver.class),
-                packageName, false);
+        try {
+            mPolicyManager.setApplicationHidden(
+                    new ComponentName(this, ShelterDeviceAdminReceiver.class),
+                    packageName, false);
+        } catch (RuntimeException ignored) {
+            // Try to launch anyway; the launcher will show an error if it fails
+        }
 
         // Query the start intent
-        Intent launchIntent = getPackageManager().getLaunchIntentForPackage(packageName);
+        Intent launchIntent = null;
+        try {
+            launchIntent = getPackageManager().getLaunchIntentForPackage(packageName);
+        } catch (RuntimeException ignored) {
+        }
 
         if (launchIntent != null) {
             if (source.getBooleanExtra("shouldFreeze", false)) {
                 registerAppToFreeze(packageName);
             }
-            startActivity(launchIntent);
+            try {
+                startActivity(launchIntent);
+            } catch (RuntimeException e) {
+                Toast.makeText(this, getString(R.string.launch_app_fail, appLabelFor(packageName)),
+                        Toast.LENGTH_SHORT).show();
+            }
         } else {
             // Acknowledge the user that the application cannot be launched
-            String label = packageName;
-            try {
-                CharSequence appLabel = getPackageManager().getApplicationLabel(
-                        getPackageManager().getApplicationInfo(packageName, 0));
-                if (appLabel != null && appLabel.length() > 0) {
-                    label = appLabel.toString();
-                }
-            } catch (PackageManager.NameNotFoundException ignored) {
-                // Fall back to the package name
-            }
-            Toast.makeText(this, getString(R.string.launch_app_fail, label), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.launch_app_fail, appLabelFor(packageName)),
+                    Toast.LENGTH_SHORT).show();
         }
 
         finish();
+    }
+
+    /** Best-effort app label for error messages; falls back to the package name. */
+    private String appLabelFor(String packageName) {
+        try {
+            CharSequence appLabel = getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(packageName, 0));
+            if (appLabel != null && appLabel.length() > 0) {
+                return appLabel.toString();
+            }
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
+            // Fall back to the package name
+        }
+        return packageName;
     }
 
     private static boolean isSafePackageName(String packageName) {
@@ -768,8 +796,12 @@ public class DummyActivity extends Activity {
     }
 
     private void registerAppToFreeze(String packageName) {
-        FreezeService.registerAppToFreeze(packageName);
-        startService(new Intent(this, FreezeService.class));
+        try {
+            FreezeService.registerAppToFreeze(packageName);
+            startService(new Intent(this, FreezeService.class));
+        } catch (RuntimeException ignored) {
+            // Auto-pause setup must not stop the app from opening
+        }
     }
 
     private void actionStartFileShuttle() {
