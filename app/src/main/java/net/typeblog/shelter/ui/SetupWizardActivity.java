@@ -18,11 +18,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.PersistableBundle;
+import android.os.Process;
+import android.os.UserHandle;
+import android.os.UserManager;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
@@ -40,6 +46,7 @@ public class SetupWizardActivity extends AppCompatActivity {
     // TODO: When we remove support for Android 7, get rid of all of these nonsense :)
     public static final String ACTION_RESUME_SETUP = "net.typeblog.shelter.RESUME_SETUP";
     public static final String ACTION_PROFILE_PROVISIONED = "net.typeblog.shelter.PROFILE_PROVISIONED";
+    private static final String TAG = "SetupWizardActivity";
 
     private DevicePolicyManager mPolicyManager = null;
     private LocalStorageManager mStorage = null;
@@ -67,12 +74,24 @@ public class SetupWizardActivity extends AppCompatActivity {
         // Don't use switchToFragment for the first time
         // because we don't want animation for the first fragment
         // (it would have nothing to animate upon, resulting in a black background)
-        getSupportFragmentManager()
-                .beginTransaction()
-                .replace(R.id.setup_wizard_container,
-                        ACTION_RESUME_SETUP.equals(getIntent().getAction()) ?
-                                new ActionRequiredFragment() : new WelcomeFragment())
-                .commit();
+        // On recreation, let the FragmentManager restore the current step instead
+        // of restarting the wizard.
+        if (savedInstanceState == null) {
+            Fragment firstFragment;
+            if (ACTION_RESUME_SETUP.equals(getIntent().getAction())) {
+                firstFragment = new ActionRequiredFragment();
+            } else if (!isProvisioningAllowedNow() && hasExistingProfile()) {
+                // A leftover profile from an earlier install cannot be used by this
+                // install, so go straight to the recovery instructions.
+                firstFragment = new FailedFragment();
+            } else {
+                firstFragment = new WelcomeFragment();
+            }
+            getSupportFragmentManager()
+                    .beginTransaction()
+                    .replace(R.id.setup_wizard_container, firstFragment)
+                    .commit();
+        }
     }
 
     @Override
@@ -101,7 +120,7 @@ public class SetupWizardActivity extends AppCompatActivity {
     }
 
     private void setupProfile() {
-        if (!mPolicyManager.isProvisioningAllowed(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE)) {
+        if (!isProvisioningAllowedNow()) {
             switchToFragment(new FailedFragment(), false);
             return;
         }
@@ -116,6 +135,52 @@ public class SetupWizardActivity extends AppCompatActivity {
             // How could this fail???
             switchToFragment(new FailedFragment(), false);
         }
+    }
+
+    private boolean isProvisioningAllowedNow() {
+        return mPolicyManager != null
+                && mPolicyManager.isProvisioningAllowed(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE);
+    }
+
+    // A leftover work profile from an earlier install blocks provisioning. There
+    // is no public API for one app to remove another profile, so the recovery
+    // screen links to the system screen that owns profile removal.
+    private boolean hasExistingProfile() {
+        UserManager userManager = getSystemService(UserManager.class);
+        if (userManager == null) return false;
+        UserHandle self = Process.myUserHandle();
+        try {
+            for (UserHandle profile : userManager.getUserProfiles()) {
+                if (!self.equals(profile)) {
+                    return true;
+                }
+            }
+        } catch (SecurityException e) {
+            Log.w(TAG, "could not list profiles", e);
+        }
+        return false;
+    }
+
+    private void retrySetup() {
+        switchToFragment(new PleaseWaitFragment(), false);
+        setupProfile();
+    }
+
+    private boolean openWorkProfileSettings() {
+        Intent[] candidates = new Intent[]{
+                new Intent(Settings.ACTION_SYNC_SETTINGS),
+                new Intent(Settings.ACTION_SETTINGS)
+        };
+        for (Intent intent : candidates) {
+            try {
+                startActivity(intent);
+                return true;
+            } catch (RuntimeException ignored) {
+                // Try the next settings screen.
+            }
+        }
+        Toast.makeText(this, R.string.wizard_open_settings_failed, Toast.LENGTH_LONG).show();
+        return false;
     }
 
     private void setupProfileCb(Boolean result) {
@@ -312,6 +377,14 @@ public class SetupWizardActivity extends AppCompatActivity {
         protected void setNextText(int resId) {
             mNext.setText(resId);
         }
+
+        protected void setBackText(int resId) {
+            mBack.setText(resId);
+        }
+
+        protected void resetAction() {
+            mActionHandled = false;
+        }
     }
 
     private static abstract class StepWizardFragment extends BaseWizardFragment {
@@ -400,8 +473,7 @@ public class SetupWizardActivity extends AppCompatActivity {
         @Override
         public void onNavigateNext() {
             if (mActivity == null) return;
-            mActivity.switchToFragment(new PleaseWaitFragment(), false);
-            mActivity.setupProfile();
+            mActivity.retrySetup();
         }
     }
 
@@ -428,20 +500,61 @@ public class SetupWizardActivity extends AppCompatActivity {
     }
 
     public static class FailedFragment extends BaseWizardFragment {
+        private int mMode = SetupFailureMode.EXIT;
+
         @Override
         protected void configure() {
             showLogo(false);
-            setContent(R.string.wizard_failed_title, R.string.wizard_failed_body);
             setBullets(null);
             showSpinner(false);
-            showFooter(false, true);
-            setNextText(R.string.wizard_exit);
+            if (mActivity == null) return;
+
+            mMode = SetupFailureMode.choose(
+                    mActivity.hasExistingProfile(), mActivity.isProvisioningAllowedNow());
+            if (mMode == SetupFailureMode.OPEN_SETTINGS) {
+                setContent(R.string.wizard_failed_title, R.string.wizard_failed_old_profile_body);
+                showFooter(true, true);
+                setBackText(R.string.wizard_exit);
+                setNextText(R.string.wizard_open_settings);
+            } else if (mMode == SetupFailureMode.RETRY) {
+                setContent(R.string.wizard_failed_title, R.string.wizard_failed_retry_body);
+                showFooter(true, true);
+                setBackText(R.string.wizard_exit);
+                setNextText(R.string.wizard_try_again);
+            } else {
+                setContent(R.string.wizard_failed_title, R.string.wizard_failed_body);
+                showFooter(false, true);
+                setNextText(R.string.wizard_exit);
+            }
+        }
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            resetAction();
+            if (isAdded() && mActivity != null) {
+                configure();
+            }
+        }
+
+        @Override
+        public void onNavigateBack() {
+            if (mActivity == null) return;
+            mActivity.finishWithResult(false);
         }
 
         @Override
         public void onNavigateNext() {
             if (mActivity == null) return;
-            mActivity.finishWithResult(false);
+            if (mMode == SetupFailureMode.OPEN_SETTINGS) {
+                if (!mActivity.openWorkProfileSettings()) {
+                    resetAction();
+                }
+            } else if (mMode == SetupFailureMode.RETRY) {
+                mActivity.retrySetup();
+            } else {
+                mActivity.finishWithResult(false);
+            }
         }
     }
 }
