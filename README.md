@@ -1,3 +1,9 @@
+> **TwoSpace** is a personal fork of Shelter by PeterCxy with a redesigned
+> interface and behavior. This repository is the source of TwoSpace
+> (GPLv3, see [LICENSE](LICENSE)); the app's Settings > Source code row links
+> here. Upstream Shelter lives at <https://gitea.angry.im/PeterCxy/Shelter>
+> and <https://github.com/PeterCxy/Shelter>.
+
 Shelter
 ===
 

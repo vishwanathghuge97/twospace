@@ -40,7 +40,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     private static final String SETTINGS_AUTO_FREEZE_DELAY = "settings_auto_freeze_delay";
     private static final String SETTINGS_SKIP_FOREGROUND = "settings_dont_freeze_foreground";
 
-    private static final String SOURCE_CODE_URL = "https://gitea.angry.im/PeterCxy/Shelter";
+    private static final String SOURCE_CODE_URL = "https://github.com/vishwanathghuge97/twospace";
     private static final int[] AUTO_FREEZE_DELAY_SECONDS = new int[]{0, 60, 2 * 60, 5 * 60};
 
     private SettingsManager mManager = SettingsManager.getInstance();
