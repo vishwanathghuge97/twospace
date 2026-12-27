@@ -17,6 +17,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -43,7 +44,7 @@ public class SetupWizardActivity extends AppCompatActivity {
     private DevicePolicyManager mPolicyManager = null;
     private LocalStorageManager mStorage = null;
 
-    private final ActivityResultLauncher<Void> mProvisionProfile =
+    private final ActivityResultLauncher<String> mProvisionProfile =
             registerForActivityResult(new ProfileProvisionContract(), this::setupProfileCb);
 
     @Override
@@ -105,13 +106,12 @@ public class SetupWizardActivity extends AppCompatActivity {
             return;
         }
 
-        // The user may have aborted provisioning before without clearing data
-        // This can cause issues if the authentication utility thinks we
-        // could do authentication due to the presence of keys
-        AuthenticationUtility.reset();
+        // Replace any stale key with a fresh one. It is handed to the managed
+        // profile only through the system provisioning admin extras.
+        String authKey = AuthenticationUtility.reset();
 
         try {
-            mProvisionProfile.launch(null);
+            mProvisionProfile.launch(authKey);
         } catch (ActivityNotFoundException e) {
             // How could this fail???
             switchToFragment(new FailedFragment(), false);
@@ -169,14 +169,19 @@ public class SetupWizardActivity extends AppCompatActivity {
         }
     }
 
-    private static class ProfileProvisionContract extends ActivityResultContract<Void, Boolean> {
+    private static class ProfileProvisionContract extends ActivityResultContract<String, Boolean> {
         @NonNull
         @Override
-        public Intent createIntent(@NonNull Context context, Void input) {
+        public Intent createIntent(@NonNull Context context, String authKey) {
             ComponentName admin = new ComponentName(context.getApplicationContext(), ShelterDeviceAdminReceiver.class);
             Intent intent = new Intent(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE);
             intent.putExtra(DevicePolicyManager.EXTRA_PROVISIONING_SKIP_ENCRYPTION, true);
             intent.putExtra(DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME, admin);
+            if (authKey != null) {
+                PersistableBundle adminExtras = new PersistableBundle();
+                adminExtras.putString(AuthenticationUtility.EXTRA_AUTH_KEY, authKey);
+                intent.putExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE, adminExtras);
+            }
             return intent;
         }
 

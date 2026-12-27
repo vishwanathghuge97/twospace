@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.ShelterApplication;
 import net.typeblog.shelter.util.CrossProfileDocumentsProvider;
+import net.typeblog.shelter.util.FilePathUtils;
 import net.typeblog.shelter.util.Utility;
 
 import java.io.File;
@@ -41,6 +42,7 @@ public class FileShuttleService extends Service {
     // This service does not need to persist.
     private Runnable mSuicideTask = this::suicide;
     private Handler mHandler = new Handler(Looper.getMainLooper());
+    private File mStorageRoot = null;
     private IFileShuttleService.Stub mStub = new IFileShuttleService.Stub() {
         @Override
         public void ping() {
@@ -52,10 +54,17 @@ public class FileShuttleService extends Service {
         public List<Map<String, Serializable>> loadFiles(String path) {
             resetSuicideTask();
             ArrayList<Map<String, Serializable>> ret = new ArrayList<>();
-            File f = new File(resolvePath(path));
-            if (f.listFiles() != null) {
-                for (File child : f.listFiles()) {
-                    ret.add(loadFileMeta(child.getPath()));
+            File dir = resolveFile(path);
+            if (dir != null && dir.isDirectory()) {
+                File[] children = dir.listFiles();
+                if (children != null) {
+                    for (File child : children) {
+                        // Re-validate each child so symlinks pointing outside storage are skipped
+                        File safeChild = resolveFile(child.getAbsolutePath());
+                        if (safeChild != null) {
+                            ret.add(buildFileMeta(safeChild));
+                        }
+                    }
                 }
             }
             return ret;
@@ -64,44 +73,26 @@ public class FileShuttleService extends Service {
         @Override
         public Map<String, Serializable> loadFileMeta(String path) {
             resetSuicideTask();
-            File f = new File(resolvePath(path));
-            HashMap<String, Serializable> map = new HashMap<>();
-            map.put(DocumentsContract.Document.COLUMN_DOCUMENT_ID, f.getAbsolutePath());
-            if (f.equals(Environment.getExternalStorageDirectory())) {
-                // Show "Shelter" as the name of the root directory
-                map.put(DocumentsContract.Document.COLUMN_DISPLAY_NAME, getString(R.string.app_name));
-            } else {
-                map.put(DocumentsContract.Document.COLUMN_DISPLAY_NAME, f.getName());
+            File f = resolveFile(path);
+            if (f == null) {
+                return null;
             }
-            map.put(DocumentsContract.Document.COLUMN_SIZE, f.length());
-            map.put(DocumentsContract.Document.COLUMN_LAST_MODIFIED, f.lastModified());
-
-            if (f.isDirectory()) {
-                map.put(DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.MIME_TYPE_DIR);
-                map.put(DocumentsContract.Document.COLUMN_FLAGS,
-                        DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE |
-                                DocumentsContract.Document.FLAG_SUPPORTS_DELETE);
-            } else {
-                String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
-                        Utility.getFileExtension(f.getAbsolutePath()));
-                int flags = DocumentsContract.Document.FLAG_SUPPORTS_DELETE;
-                if (mime != null && (mime.startsWith("image/") || mime.startsWith("video/"))) {
-                    flags |= DocumentsContract.Document.FLAG_SUPPORTS_THUMBNAIL;
-                }
-                if (mime == null) {
-                    mime = "application/unknown";
-                }
-                map.put(DocumentsContract.Document.COLUMN_MIME_TYPE, mime);
-                map.put(DocumentsContract.Document.COLUMN_FLAGS, flags);
-            }
-            return map;
+            return buildFileMeta(f);
         }
 
         @Override
         public ParcelFileDescriptor openFile(String path, String mode) {
             resetSuicideTask();
-            File f = new File(resolvePath(path));
-            int numericMode = ParcelFileDescriptor.parseMode(mode);
+            File f = resolveFile(path);
+            if (f == null || mode == null) {
+                return null;
+            }
+            int numericMode;
+            try {
+                numericMode = ParcelFileDescriptor.parseMode(mode);
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
 
             try {
                 if ((numericMode & ParcelFileDescriptor.MODE_WRITE_ONLY) != 0) {
@@ -110,11 +101,8 @@ public class FileShuttleService extends Service {
                     // Even though this is done as part of file creation as well, that scan
                     // might have failed because it happened before the writer was able to
                     // finish writing.
-                    return ParcelFileDescriptor.open(f, numericMode, mHandler, (e) -> {
-                        String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
-                                Utility.getFileExtension(f.getAbsolutePath()));
-                        notifyMediaScannerIfNecessary(f, mime);
-                    });
+                    return ParcelFileDescriptor.open(f, numericMode, mHandler, (e) ->
+                            notifyMediaScannerIfNecessary(f, mimeTypeFor(f)));
                 } else {
                     return ParcelFileDescriptor.open(f, numericMode);
                 }
@@ -126,9 +114,12 @@ public class FileShuttleService extends Service {
         @Override
         public ParcelFileDescriptor openThumbnail(String path, Point sizeHint) {
             resetSuicideTask();
-            String fullPath = resolvePath(path);
-            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
-                    Utility.getFileExtension(fullPath));
+            File f = resolveFile(path);
+            if (f == null || sizeHint == null) {
+                return null;
+            }
+            String fullPath = f.getAbsolutePath();
+            String mime = mimeTypeFor(f);
             if (mime == null) {
                 return null;
             }
@@ -146,28 +137,50 @@ public class FileShuttleService extends Service {
         @Override
         public String createFile(String path, String mimeType, String displayName) {
             resetSuicideTask();
-            File f;
-            String fullPath = path + "/" + displayName;
+            if (!FilePathUtils.isSafeDisplayName(displayName)) {
+                return null;
+            }
+            File parent = resolveFile(path);
+            if (parent == null || !parent.isDirectory()) {
+                return null;
+            }
             boolean isDirectory =
                     DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType);
             boolean shouldAppendExtension =
                     mimeType != null && !isDirectory && !mimeType.equals("application/octet-stream");
 
             // Append extension for files if a MIME type is specified
+            String name = displayName;
             if (shouldAppendExtension) {
-                String extensionPart = "." + MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType);
-                if (!fullPath.endsWith(extensionPart)) {
-                    fullPath += extensionPart;
+                String extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType);
+                if (extension != null && !extension.isEmpty()) {
+                    String extensionPart = "." + extension;
+                    if (!name.endsWith(extensionPart)) {
+                        name += extensionPart;
+                    }
                 }
+            }
+            if (!FilePathUtils.isSafeDisplayName(name)) {
+                return null;
             }
 
             // Now we can create the file / directory
-            f = new File(resolvePath(fullPath));
+            File f;
+            try {
+                f = new File(parent, name).getCanonicalFile();
+            } catch (IOException | SecurityException e) {
+                return null;
+            }
+            File root = storageRoot();
+            if (root == null || !FilePathUtils.isWithin(root, f)
+                    || !parent.equals(f.getParentFile())) {
+                return null;
+            }
             try {
                 if ((isDirectory && !f.mkdir()) || (!isDirectory && !f.createNewFile())) {
                     return null;
                 }
-            } catch (IOException e) {
+            } catch (IOException | SecurityException e) {
                 return null;
             }
 
@@ -179,22 +192,27 @@ public class FileShuttleService extends Service {
         @Override
         public String deleteFile(String path) {
             resetSuicideTask();
-            File f = new File(resolvePath(path));
+            File f = resolveFile(path);
+            File root = storageRoot();
+            if (f == null || root == null || f.equals(root)) {
+                return null;
+            }
             f.delete();
-            return f.getParentFile().getAbsolutePath();
+            File parent = f.getParentFile();
+            return parent != null && FilePathUtils.isWithin(root, parent)
+                    ? parent.getAbsolutePath() : null;
         }
 
         @Override
         public boolean isChildOf(String parent, String child) {
-            File parentFile = new File(resolvePath(parent));
-            File childFile = new File(resolvePath(child));
-            String parentPath = parentFile.getAbsolutePath();
-            if (parentPath.charAt(parentPath.length() - 1) != '/') {
-                parentPath += "/"; // Make sure it ends with '/'
+            File parentFile = resolveFile(parent);
+            File childFile = resolveFile(child);
+            if (parentFile == null || childFile == null || parentFile.equals(childFile)) {
+                return false;
             }
             return parentFile.exists() && parentFile.isDirectory()
                     && childFile.exists()
-                    && childFile.getAbsolutePath().startsWith(parentPath);
+                    && FilePathUtils.isWithin(parentFile, childFile);
         }
     };
 
@@ -211,13 +229,67 @@ public class FileShuttleService extends Service {
         android.util.Log.d("FileShuttleService", "being destroyed");
     }
 
-    private String resolvePath(String path) {
-        if (path.startsWith(CrossProfileDocumentsProvider.DUMMY_ROOT)) {
-            return path.replaceFirst(CrossProfileDocumentsProvider.DUMMY_ROOT,
-                    Environment.getExternalStorageDirectory().getAbsolutePath());
-        } else {
-            return path;
+    @Nullable
+    private File storageRoot() {
+        if (mStorageRoot == null) {
+            try {
+                mStorageRoot = Environment.getExternalStorageDirectory().getCanonicalFile();
+            } catch (IOException | SecurityException e) {
+                return null;
+            }
         }
+        return mStorageRoot;
+    }
+
+    @Nullable
+    private File resolveFile(String path) {
+        File root = storageRoot();
+        if (root == null) {
+            return null;
+        }
+        return FilePathUtils.resolve(root.getPath(),
+                CrossProfileDocumentsProvider.DUMMY_ROOT, path);
+    }
+
+    @Nullable
+    private String mimeTypeFor(File f) {
+        String extension = Utility.getFileExtension(f.getAbsolutePath());
+        if (extension == null) {
+            return null;
+        }
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+    }
+
+    private Map<String, Serializable> buildFileMeta(File f) {
+        HashMap<String, Serializable> map = new HashMap<>();
+        map.put(DocumentsContract.Document.COLUMN_DOCUMENT_ID, f.getAbsolutePath());
+        if (f.equals(storageRoot())) {
+            // Show "TwoSpace" as the name of the root directory
+            map.put(DocumentsContract.Document.COLUMN_DISPLAY_NAME, getString(R.string.app_name));
+        } else {
+            map.put(DocumentsContract.Document.COLUMN_DISPLAY_NAME, f.getName());
+        }
+        map.put(DocumentsContract.Document.COLUMN_SIZE, f.length());
+        map.put(DocumentsContract.Document.COLUMN_LAST_MODIFIED, f.lastModified());
+
+        if (f.isDirectory()) {
+            map.put(DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.MIME_TYPE_DIR);
+            map.put(DocumentsContract.Document.COLUMN_FLAGS,
+                    DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE |
+                            DocumentsContract.Document.FLAG_SUPPORTS_DELETE);
+        } else {
+            String mime = mimeTypeFor(f);
+            int flags = DocumentsContract.Document.FLAG_SUPPORTS_DELETE;
+            if (mime != null && (mime.startsWith("image/") || mime.startsWith("video/"))) {
+                flags |= DocumentsContract.Document.FLAG_SUPPORTS_THUMBNAIL;
+            }
+            if (mime == null) {
+                mime = "application/unknown";
+            }
+            map.put(DocumentsContract.Document.COLUMN_MIME_TYPE, mime);
+            map.put(DocumentsContract.Document.COLUMN_FLAGS, flags);
+        }
+        return map;
     }
 
     private void resetSuicideTask() {

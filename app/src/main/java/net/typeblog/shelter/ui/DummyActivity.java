@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.PendingIntent;
 import android.app.ProgressDialog;
 import android.app.admin.DevicePolicyManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
@@ -34,6 +35,7 @@ import net.typeblog.shelter.services.FreezeService;
 import net.typeblog.shelter.services.IAppInstallCallback;
 import net.typeblog.shelter.services.IFileShuttleService;
 import net.typeblog.shelter.services.IFileShuttleServiceCallback;
+import net.typeblog.shelter.util.AuthenticationCrypto;
 import net.typeblog.shelter.util.AuthenticationUtility;
 import net.typeblog.shelter.util.FileProviderProxy;
 import net.typeblog.shelter.util.InstallationProgressListener;
@@ -47,8 +49,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 // DummyActivity does nothing about presenting any UI
@@ -64,8 +67,6 @@ public class DummyActivity extends Activity {
     public static final String UNINSTALL_PACKAGE = "net.typeblog.shelter.action.UNINSTALL_PACKAGE";
     public static final String UNFREEZE_AND_LAUNCH = "net.typeblog.shelter.action.UNFREEZE_AND_LAUNCH";
     public static final String PUBLIC_UNFREEZE_AND_LAUNCH = "net.typeblog.shelter.action.PUBLIC_UNFREEZE_AND_LAUNCH";
-    public static final String PUBLIC_FREEZE_ALL = "net.typeblog.shelter.action.PUBLIC_FREEZE_ALL";
-    public static final String FREEZE_ALL_IN_LIST = "net.typeblog.shelter.action.FREEZE_ALL_IN_LIST";
     // If we use the same intent for parent -> profile and profile -> parent, the user will
     // be prompted with the action chooser with only one choice in it when the intent is
     // forwarded by Utility.transferIntentToProfile()
@@ -75,11 +76,13 @@ public class DummyActivity extends Activity {
     public static final String SYNCHRONIZE_PREFERENCE = "net.typeblog.shelter.action.SYNCHRONIZE_PREFERENCE";
     public static final String PACKAGEINSTALLER_CALLBACK = "net.typeblog.shelter.action.PACKAGEINSTALLER_CALLBACK";
 
+    public static final String EXTRA_SHORTCUT_TOKEN = "shortcut_token";
+    private static final String EXTRA_INSTALL_CALLBACK_TOKEN = "install_callback_token";
+    private static final String EXTRA_SAME_PROCESS_TOKEN = "same_process_token";
+
     // Only these actions are allowed without a valid signature
     private static final List<String> ACTIONS_ALLOWED_WITHOUT_SIGNATURE = Arrays.asList(
-            FINALIZE_PROVISION,
-            PUBLIC_FREEZE_ALL,
-            PUBLIC_UNFREEZE_AND_LAUNCH);
+            FINALIZE_PROVISION);
 
     // Only these actions are allowed to be called from the same process (pre-registered)
     // without a valid signature
@@ -94,30 +97,69 @@ public class DummyActivity extends Activity {
 
     private static boolean sHasRequestedPermission = false;
 
-    // A state variable to record the last time DummyActivity was informed that someone
-    // in the same process needs to call an action without signature
-    // Since they must be in the same process as DummyActivity, it will be totally fine
-    // to share a memory state
-    private static volatile long sLastSameProcessRequest = -1;
+    // Random single-use tokens bound to the exact action, registered by the same
+    // process right before sending an unsigned intent to DummyActivity.
+    private static final long SAME_PROCESS_TIMEOUT_MS = 10_000;
+    private static final int MAX_SAME_PROCESS_TOKENS = 32;
+    private static final Map<String, SameProcessRequest> sSameProcessRequests = new LinkedHashMap<>();
+
+    private static final class SameProcessRequest {
+        final String action;
+        final long expiresAt;
+
+        SameProcessRequest(String action, long expiresAt) {
+            this.action = action;
+            this.expiresAt = expiresAt;
+        }
+    }
 
     // Register that an intent will be sent to this Activity without signature
-    // from the same process. Each registration is allowed for at most 5 seconds.
+    // from the same process. Each registration is allowed for at most 10 seconds.
     public static synchronized void registerSameProcessRequest(Intent intent) {
-        sLastSameProcessRequest = new Date().getTime();
-        intent.putExtra("is_same_process", true);
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (action == null || !ACTIONS_ALLOWED_WITHOUT_SIGNATURE_SAME_PROCESS.contains(action)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        pruneSameProcessRequests(now);
+        if (sSameProcessRequests.size() >= MAX_SAME_PROCESS_TOKENS) {
+            // Drop the oldest entry to keep memory bounded
+            String oldestKey = sSameProcessRequests.keySet().iterator().next();
+            sSameProcessRequests.remove(oldestKey);
+        }
+        String token = AuthenticationUtility.generateToken();
+        intent.putExtra(EXTRA_SAME_PROCESS_TOKEN, token);
+        sSameProcessRequests.put(token, new SameProcessRequest(action, now + SAME_PROCESS_TIMEOUT_MS));
+    }
+
+    private static void pruneSameProcessRequests(long now) {
+        sSameProcessRequests.entrySet().removeIf(e -> e.getValue().expiresAt < now);
     }
 
     private static synchronized boolean checkSameProcessRequest(Intent intent) {
-        if (!intent.getBooleanExtra("is_same_process", false)) return false;
-        if (sLastSameProcessRequest == -1) return false;
+        if (intent == null) return false;
+        String token = getStringExtraSafely(intent, EXTRA_SAME_PROCESS_TOKEN);
+        if (token == null) return false;
+        SameProcessRequest request = sSameProcessRequests.remove(token); // single-use
+        if (request == null) return false;
+        long now = System.currentTimeMillis();
+        pruneSameProcessRequests(now);
+        if (now > request.expiresAt) return false;
+        return request.action.equals(intent.getAction());
+    }
 
-        boolean ret = new Date().getTime() - sLastSameProcessRequest <= 5000 // Timeout 5s
-                && ACTIONS_ALLOWED_WITHOUT_SIGNATURE_SAME_PROCESS.contains(intent.getAction());
-        if (ret) {
-            sLastSameProcessRequest = -1; // Revoke the registered request
+    @Nullable
+    private static String getStringExtraSafely(Intent intent, String name) {
+        if (intent == null) return null;
+        try {
+            Bundle extras = intent.getExtras();
+            if (extras == null) return null;
+            Object value = extras.get(name);
+            return value instanceof String ? (String) value : null;
+        } catch (RuntimeException e) {
+            return null;
         }
-
-        return ret;
     }
 
     private boolean mIsProfileOwner = false;
@@ -139,7 +181,8 @@ public class DummyActivity extends Activity {
             synchronized (DummyActivity.class) {
                 // Do not show permission dialog during finalization -- it will conflict with the provisioning UI
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !sHasRequestedPermission
-                        && !FINALIZE_PROVISION.equals(getIntent().getAction())) {
+                        && !FINALIZE_PROVISION.equals(getIntent().getAction())
+                        && !PACKAGEINSTALLER_CALLBACK.equals(getIntent().getAction())) {
                     // Avoid requesting permission multiple times in one session
                     // This also prevents multiple instances of DummyActivity from being blocked on each other
                     sHasRequestedPermission = true;
@@ -161,46 +204,52 @@ public class DummyActivity extends Activity {
 
     private void init() {
         Intent intent = getIntent();
+        if (intent == null) {
+            finish();
+            return;
+        }
+        String action = intent.getAction();
+
+        // Installer callbacks are delivered by the system PackageInstaller and are
+        // authenticated with the one-time token stored before committing.
+        if (PACKAGEINSTALLER_CALLBACK.equals(action)) {
+            handlePackageInstallerCallback(intent, false);
+            return;
+        }
 
         // First check if we have a registered request from the same process
         // if it passes, we don't have to check if it has proper signature any more
-        if (!checkSameProcessRequest(getIntent())) {
-            // Check the intent signature first
-            // Call checkIntent() first, because we might receive an auth_key from the other side any time.
-            // Calling checkIntent() will ensure that the first auth_key is properly received.
-            // ONLY the first received one should be stored and trusted.
-            if (!AuthenticationUtility.checkIntent(intent)) {
-                // If check failed and not in allowed-without-signature list
-                if (!ACTIONS_ALLOWED_WITHOUT_SIGNATURE.contains(intent.getAction())) {
-                    // Unauthenticated! Just exit IMMEDIATELY
-                    finish();
-                    return;
-                }
-            }
+        boolean authenticated = checkSameProcessRequest(intent);
+        if (!authenticated && !PUBLIC_UNFREEZE_AND_LAUNCH.equals(action)) {
+            // Signed intents must carry a fresh timestamp, nonce and valid HMAC
+            authenticated = AuthenticationUtility.checkIntent(intent)
+                    || ACTIONS_ALLOWED_WITHOUT_SIGNATURE.contains(action);
+        }
+        if (!authenticated && !PUBLIC_UNFREEZE_AND_LAUNCH.equals(action)) {
+            // Unauthenticated! Just exit IMMEDIATELY
+            finish();
+            return;
         }
 
-        if (START_SERVICE.equals(intent.getAction())) {
+        if (START_SERVICE.equals(action)) {
             actionStartService();
-        } else if (TRY_START_SERVICE.equals(intent.getAction())) {
+        } else if (TRY_START_SERVICE.equals(action)) {
             // Dummy activity with dummy intent won't ever fail :)
             // This is used for testing if work mode is disabled from MainActivity
             setResult(RESULT_OK);
             finish();
-        } else if (INSTALL_PACKAGE.equals(intent.getAction())) {
+        } else if (INSTALL_PACKAGE.equals(action)) {
             actionInstallPackage();
-        } else if (UNINSTALL_PACKAGE.equals(intent.getAction())) {
+        } else if (UNINSTALL_PACKAGE.equals(action)) {
             actionUninstallPackage();
-        } else if (FINALIZE_PROVISION.equals(intent.getAction())) {
+        } else if (FINALIZE_PROVISION.equals(action)) {
             actionFinalizeProvision();
-        } else if (UNFREEZE_AND_LAUNCH.equals(intent.getAction()) || PUBLIC_UNFREEZE_AND_LAUNCH.equals(intent.getAction())) {
+        } else if (UNFREEZE_AND_LAUNCH.equals(action) || PUBLIC_UNFREEZE_AND_LAUNCH.equals(action)) {
+            // For PUBLIC_UNFREEZE_AND_LAUNCH the shortcut token is verified inside
             actionUnfreezeAndLaunch();
-        } else if (PUBLIC_FREEZE_ALL.equals(intent.getAction())) {
-            actionPublicFreezeAll();
-        } else if (FREEZE_ALL_IN_LIST.equals(intent.getAction())) {
-            actionFreezeAllInList();
-        } else if (START_FILE_SHUTTLE.equals(intent.getAction()) || START_FILE_SHUTTLE_2.equals(intent.getAction())) {
+        } else if (START_FILE_SHUTTLE.equals(action) || START_FILE_SHUTTLE_2.equals(action)) {
             actionStartFileShuttle();
-        } else if (SYNCHRONIZE_PREFERENCE.equals(intent.getAction())) {
+        } else if (SYNCHRONIZE_PREFERENCE.equals(action)) {
             actionSynchronizePreference();
         } else {
             finish();
@@ -211,20 +260,8 @@ public class DummyActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
 
-        if (intent.getAction().equals(PACKAGEINSTALLER_CALLBACK)) {
-            int status = intent.getExtras().getInt(PackageInstaller.EXTRA_STATUS);
-
-            switch (status) {
-                case PackageInstaller.STATUS_PENDING_USER_ACTION:
-                    startActivity((Intent) intent.getExtras().get(Intent.EXTRA_INTENT));
-                    break;
-                case PackageInstaller.STATUS_SUCCESS:
-                    appInstallFinished(Activity.RESULT_OK);
-                    break;
-                default:
-                    appInstallFinished(Activity.RESULT_CANCELED);
-                    break;
-            }
+        if (intent != null && PACKAGEINSTALLER_CALLBACK.equals(intent.getAction())) {
+            handlePackageInstallerCallback(intent, true);
         }
     }
 
@@ -375,10 +412,7 @@ public class DummyActivity extends Activity {
             session.setStagingProgress(0.1f);
 
             // Commit the session
-            Intent intent = new Intent(this, DummyActivity.class);
-            intent.setAction(PACKAGEINSTALLER_CALLBACK);
-            PendingIntent pendingIntent = PendingIntent.getActivity(this, 0,
-                    intent, PendingIntent.FLAG_MUTABLE);
+            PendingIntent pendingIntent = createInstallerCallbackPendingIntent();
             session.commit(pendingIntent.getIntentSender());
         });
     }
@@ -431,30 +465,97 @@ public class DummyActivity extends Activity {
 
     private void actionUninstallPackageQ() {
         PackageInstaller pi = getPackageManager().getPackageInstaller();
-        Intent intent = new Intent(this, DummyActivity.class);
-        intent.setAction(PACKAGEINSTALLER_CALLBACK);
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0,
-                intent, PendingIntent.FLAG_MUTABLE);
+        PendingIntent pendingIntent = createInstallerCallbackPendingIntent();
         pi.uninstall(getIntent().getStringExtra("package"), pendingIntent.getIntentSender());
     }
 
+    private PendingIntent createInstallerCallbackPendingIntent() {
+        // A fresh random token authenticates the callback(s) delivered by the
+        // system PackageInstaller back to DummyActivity.
+        String token = AuthenticationUtility.generateToken();
+        LocalStorageManager.getInstance().setString(
+                LocalStorageManager.PREF_INSTALL_CALLBACK_TOKEN, token);
+        Intent intent = new Intent(this, DummyActivity.class);
+        intent.setAction(PACKAGEINSTALLER_CALLBACK);
+        intent.putExtra(EXTRA_INSTALL_CALLBACK_TOKEN, token);
+        return PendingIntent.getActivity(this, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+    }
+
+    private void clearInstallCallbackToken() {
+        LocalStorageManager.getInstance().remove(LocalStorageManager.PREF_INSTALL_CALLBACK_TOKEN);
+    }
+
+    private void handlePackageInstallerCallback(Intent callbackIntent, boolean fromNewIntent) {
+        String expected = LocalStorageManager.getInstance().getString(
+                LocalStorageManager.PREF_INSTALL_CALLBACK_TOKEN);
+        String provided = getStringExtraSafely(callbackIntent, EXTRA_INSTALL_CALLBACK_TOKEN);
+        if (expected == null || !AuthenticationUtility.constantTimeEquals(expected, provided)) {
+            // A fake callback must never disturb a genuine pending install.
+            if (!fromNewIntent) finish();
+            return;
+        }
+
+        Bundle extras;
+        try {
+            extras = callbackIntent.getExtras();
+        } catch (RuntimeException e) {
+            extras = null;
+        }
+        Object statusObj = extras == null ? null : extras.get(PackageInstaller.EXTRA_STATUS);
+        if (!(statusObj instanceof Integer)) {
+            clearInstallCallbackToken();
+            appInstallFinished(Activity.RESULT_CANCELED);
+            return;
+        }
+        int status = (Integer) statusObj;
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Object pendingIntentObj = extras.get(Intent.EXTRA_INTENT);
+            if (!(pendingIntentObj instanceof Intent)) {
+                clearInstallCallbackToken();
+                appInstallFinished(Activity.RESULT_CANCELED);
+                return;
+            }
+            try {
+                startActivity((Intent) pendingIntentObj);
+            } catch (ActivityNotFoundException | SecurityException e) {
+                clearInstallCallbackToken();
+                appInstallFinished(Activity.RESULT_CANCELED);
+            }
+            // Keep the token: the installer sends another callback with the final result.
+            return;
+        }
+
+        clearInstallCallbackToken();
+        if (status == PackageInstaller.STATUS_SUCCESS) {
+            appInstallFinished(Activity.RESULT_OK);
+        } else {
+            appInstallFinished(Activity.RESULT_CANCELED);
+        }
+    }
+
     private void appInstallFinished(int resultCode) {
+        clearInstallCallbackToken();
         // Clear the fd anyway since we have finished installation.
         // Because we might have been installing an APK opened from
         // the other profile. We don't know, but just clean it.
         FileProviderProxy.clearForwardProxy();
 
-        if (!getIntent().hasExtra("callback")) return;
-
-        // Send the result code back to the caller
-        Bundle callbackExtra = getIntent().getBundleExtra("callback");
-        IAppInstallCallback callback = IAppInstallCallback.Stub
-                .asInterface(callbackExtra.getBinder("callback"));
-
-        try {
-            callback.callback(resultCode);
-        } catch (RemoteException e) {
-            // do nothing
+        Intent originalIntent = getIntent();
+        if (originalIntent != null && originalIntent.hasExtra("callback")) {
+            // Send the result code back to the caller
+            Bundle callbackExtra = originalIntent.getBundleExtra("callback");
+            if (callbackExtra != null) {
+                IBinder binder = callbackExtra.getBinder("callback");
+                if (binder != null) {
+                    IAppInstallCallback callback = IAppInstallCallback.Stub.asInterface(binder);
+                    try {
+                        callback.callback(resultCode);
+                    } catch (RemoteException e) {
+                        // do nothing
+                    }
+                }
+            }
         }
 
         finish();
@@ -465,23 +566,54 @@ public class DummyActivity extends Activity {
         // (actually this also works if the app is not frozen at all)
         // For now we only support apps in Work profile,
         // so we just check if we are profile owner here
+        Intent source = getIntent();
+        String sourceAction = source.getAction();
+        String packageName;
+        String linkedPackagesCsv = null;
+
+        if (PUBLIC_UNFREEZE_AND_LAUNCH.equals(sourceAction)) {
+            // Shortcut intents live in the personal profile and may be launched
+            // at any time later. They carry a random per-shortcut token; the
+            // actual package list comes from our private storage, not the intent.
+            if (mIsProfileOwner) {
+                finish();
+                return;
+            }
+            String token = getStringExtraSafely(source, EXTRA_SHORTCUT_TOKEN);
+            String[] stored = loadShortcutData(token);
+            if (stored == null) {
+                finish();
+                return;
+            }
+            packageName = stored[0];
+            linkedPackagesCsv = stored[1].isEmpty() ? null : stored[1];
+        } else {
+            packageName = source.getStringExtra("packageName");
+            if (!mIsProfileOwner) {
+                // Only the personal profile path uses the CSV representation
+                linkedPackagesCsv = source.getStringExtra("linkedPackages");
+            }
+        }
+
         if (!mIsProfileOwner) {
             // Forward it to work profile
+            if (!isSafePackageName(packageName)) {
+                finish();
+                return;
+            }
             Intent intent = new Intent(UNFREEZE_AND_LAUNCH);
             Utility.transferIntentToProfile(this, intent);
-            String packageName = getIntent().getStringExtra("packageName");
             intent.putExtra("packageName", packageName);
             // Auto-pause covers every app opened from TwoSpace when the setting is on
-            intent.putExtra("shouldFreeze",
-                    SettingsManager.getInstance().getAutoFreezeServiceEnabled());
-            if (getIntent().hasExtra("linkedPackages")) {
+            boolean shouldFreeze = SettingsManager.getInstance().getAutoFreezeServiceEnabled();
+            intent.putExtra("shouldFreeze", shouldFreeze);
+            if (linkedPackagesCsv != null) {
                 // Multiple apps should be unfrozen here
-                String[] packages = getIntent().getStringExtra("linkedPackages").split(",");
+                String[] packages = linkedPackagesCsv.split(",");
                 boolean[] packagesShouldFreeze = new boolean[packages.length];
-
                 for (int i = 0; i < packages.length; i++) {
                     // Apps in linkedPackages may also need to be auto-frozen
-                    packagesShouldFreeze[i] = SettingsManager.getInstance().getAutoFreezeServiceEnabled();
+                    packagesShouldFreeze[i] = shouldFreeze;
                 }
                 intent.putExtra("linkedPackages", packages);
                 intent.putExtra("linkedPackagesShouldFreeze", packagesShouldFreeze);
@@ -492,24 +624,28 @@ public class DummyActivity extends Activity {
         }
 
         // If we have multiple linked apps to unfreeze before launching the main one
-        if (getIntent().hasExtra("linkedPackages")) {
-            String[] packages = getIntent().getStringArrayExtra("linkedPackages");
-            boolean[] packagesShouldFreeze = getIntent().getBooleanArrayExtra("linkedPackagesShouldFreeze");
-
+        String[] packages = source.getStringArrayExtra("linkedPackages");
+        boolean[] packagesShouldFreeze = source.getBooleanArrayExtra("linkedPackagesShouldFreeze");
+        if (packages != null) {
             for (int i = 0; i < packages.length; i++) {
+                if (!isSafePackageName(packages[i])) continue;
                 // Unfreeze everything
                 mPolicyManager.setApplicationHidden(
                         new ComponentName(this, ShelterDeviceAdminReceiver.class),
                         packages[i], false);
                 // Register freeze service
-                if (packagesShouldFreeze[i]) {
+                if (packagesShouldFreeze != null && i < packagesShouldFreeze.length
+                        && packagesShouldFreeze[i]) {
                     registerAppToFreeze(packages[i]);
                 }
             }
         }
 
         // Here is the main package to launch
-        String packageName = getIntent().getStringExtra("packageName");
+        if (!isSafePackageName(packageName)) {
+            finish();
+            return;
+        }
 
         // Unfreeze the app first
         mPolicyManager.setApplicationHidden(
@@ -520,7 +656,7 @@ public class DummyActivity extends Activity {
         Intent launchIntent = getPackageManager().getLaunchIntentForPackage(packageName);
 
         if (launchIntent != null) {
-            if (getIntent().getBooleanExtra("shouldFreeze", false)) {
+            if (source.getBooleanExtra("shouldFreeze", false)) {
                 registerAppToFreeze(packageName);
             }
             startActivity(launchIntent);
@@ -532,45 +668,48 @@ public class DummyActivity extends Activity {
         finish();
     }
 
+    private static boolean isSafePackageName(String packageName) {
+        if (packageName == null || packageName.isEmpty() || packageName.length() > 255) return false;
+        boolean lastWasDot = true;
+        for (int i = 0; i < packageName.length(); i++) {
+            char c = packageName.charAt(i);
+            if (c == '.') {
+                if (lastWasDot) return false;
+                lastWasDot = true;
+            } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9') || c == '_') {
+                lastWasDot = false;
+            } else {
+                return false;
+            }
+        }
+        return !lastWasDot;
+    }
+
+    @Nullable
+    private String[] loadShortcutData(@Nullable String token) {
+        if (!AuthenticationCrypto.isValidHex(token, AuthenticationCrypto.TOKEN_BYTES)) {
+            return null;
+        }
+        String stored = LocalStorageManager.getInstance().getString(
+                LocalStorageManager.PREF_SHORTCUT_TOKEN_PREFIX + token);
+        if (stored == null) return null;
+        int separator = stored.indexOf('\n');
+        if (separator <= 0) return null;
+        String pkg = stored.substring(0, separator);
+        String linked = stored.substring(separator + 1);
+        if (!isSafePackageName(pkg)) return null;
+        if (!linked.isEmpty()) {
+            for (String linkedPkg : linked.split(",")) {
+                if (!isSafePackageName(linkedPkg)) return null;
+            }
+        }
+        return new String[]{pkg, linked};
+    }
+
     private void registerAppToFreeze(String packageName) {
         FreezeService.registerAppToFreeze(packageName);
         startService(new Intent(this, FreezeService.class));
-    }
-
-    private void actionPublicFreezeAll() {
-        // For now we only support freezing apps in work profile
-        // so forward this to DummyActivity in work profile
-        // to pause the apps opened from TwoSpace in this session
-        if (!mIsProfileOwner) {
-            Intent intent = new Intent(FREEZE_ALL_IN_LIST);
-            Utility.transferIntentToProfile(this, intent);
-            intent.putExtra("pending", true);
-            startActivity(intent);
-            finish();
-        } else {
-            throw new RuntimeException("unimplemented");
-        }
-    }
-
-    private void actionFreezeAllInList() {
-        if (mIsProfileOwner) {
-            String[] list = getIntent().getBooleanExtra("pending", false)
-                    ? FreezeService.getPendingApps()
-                    : getIntent().getStringArrayExtra("list");
-            if (list != null) {
-                for (String pkg : list) {
-                    mPolicyManager.setApplicationHidden(
-                            new ComponentName(this, ShelterDeviceAdminReceiver.class),
-                            pkg, true);
-                }
-            }
-            FreezeService.clearPendingApps();
-            stopService(new Intent(this, FreezeService.class)); // Stop the auto-freeze service
-            Toast.makeText(this, R.string.freeze_all_success, Toast.LENGTH_SHORT).show();
-            finish();
-        } else {
-            finish();
-        }
     }
 
     private void actionStartFileShuttle() {

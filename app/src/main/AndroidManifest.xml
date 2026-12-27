@@ -73,14 +73,11 @@
                 <action android:name="net.typeblog.shelter.action.UNINSTALL_PACKAGE" />
                 <action android:name="net.typeblog.shelter.action.UNFREEZE_AND_LAUNCH" />
                 <action android:name="net.typeblog.shelter.action.PUBLIC_UNFREEZE_AND_LAUNCH" />
-                <action android:name="net.typeblog.shelter.action.PUBLIC_FREEZE_ALL" />
-                <action android:name="net.typeblog.shelter.action.FREEZE_ALL_IN_LIST" />
                 <!-- We need two of these to avoid being prompted with an action chooser dialog -->
                 <!-- When the intent is actually already forwarded to work profile -->
                 <action android:name="net.typeblog.shelter.action.START_FILE_SHUTTLE" />
                 <action android:name="net.typeblog.shelter.action.START_FILE_SHUTTLE_2" />
                 <action android:name="net.typeblog.shelter.action.SYNCHRONIZE_PREFERENCE" />
-                <action android:name="net.typeblog.shelter.action.PACKAGEINSTALLER_CALLBACK" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

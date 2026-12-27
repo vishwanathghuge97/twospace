@@ -48,7 +48,6 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 
 public class Utility {
     // Determine if the current app is the owner of the current profile
@@ -84,17 +83,29 @@ public class Utility {
         AuthenticationUtility.signIntent(intent);
     }
 
+    // Only the system's cross-profile forwarder is a valid target. Never pick an
+    // arbitrary third-party activity that happens to declare the same action.
+    private static final String FORWARDER_PACKAGE = "android";
+    private static final String FORWARDER_TO_MANAGED_PROFILE =
+            "com.android.internal.app.ForwardIntentToManagedProfile";
+    private static final String FORWARDER_TO_PARENT =
+            "com.android.internal.app.ForwardIntentToParent";
+
     public static void transferIntentToProfileUnsigned(Context context, Intent intent) {
         PackageManager pm = context.getPackageManager();
+        String expectedForwarder = isProfileOwner(context)
+                ? FORWARDER_TO_PARENT
+                : FORWARDER_TO_MANAGED_PROFILE;
         List<ResolveInfo> info = pm.queryIntentActivities(intent, 0);
-        Optional<ResolveInfo> i = info.stream()
-                .filter((r) -> !r.activityInfo.packageName.equals(context.getPackageName()))
-                .findFirst();
-        if (i.isPresent()) {
-            intent.setComponent(new ComponentName(i.get().activityInfo.packageName, i.get().activityInfo.name));
-        } else {
-            throw new IllegalStateException("Cannot find an intent in other profile");
+        for (ResolveInfo resolveInfo : info) {
+            if (resolveInfo.activityInfo != null
+                    && FORWARDER_PACKAGE.equals(resolveInfo.activityInfo.packageName)
+                    && expectedForwarder.equals(resolveInfo.activityInfo.name)) {
+                intent.setComponent(new ComponentName(FORWARDER_PACKAGE, expectedForwarder));
+                return;
+            }
         }
+        throw new IllegalStateException("Cannot find an intent in other profile");
     }
 
     // Determine if the work profile is already available
@@ -105,9 +116,7 @@ public class Utility {
         LocalStorageManager storage = LocalStorageManager.getInstance();
         Intent intent = new Intent(DummyActivity.TRY_START_SERVICE);
         try {
-            // DO NOT sign this request, because this won't be actually sent to work profile
-            // If this is signed, and is the first request to be signed,
-            // then the other side would never receive the auth_key
+            // DO NOT sign this request: it is only an availability probe and is never sent.
             Utility.transferIntentToProfileUnsigned(context, intent);
             storage.setBoolean(LocalStorageManager.PREF_IS_SETTING_UP, false);
             storage.setBoolean(LocalStorageManager.PREF_HAS_SETUP, true);
@@ -146,16 +155,6 @@ public class Utility {
                 adminComponent,
                 new IntentFilter(DummyActivity.UNFREEZE_AND_LAUNCH),
                 DevicePolicyManager.FLAG_MANAGED_CAN_ACCESS_PARENT);
-
-        manager.addCrossProfileIntentFilter(
-                adminComponent,
-                new IntentFilter(DummyActivity.FREEZE_ALL_IN_LIST),
-                DevicePolicyManager.FLAG_MANAGED_CAN_ACCESS_PARENT);
-
-        manager.addCrossProfileIntentFilter(
-                adminComponent,
-                new IntentFilter(DummyActivity.PUBLIC_FREEZE_ALL),
-                DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED); // Used by FreezeService in profile
 
         manager.addCrossProfileIntentFilter(
                 adminComponent,
@@ -400,8 +399,10 @@ public class Utility {
 
     // Get file's extension name
     public static String getFileExtension(String filePath) {
-        int index = filePath.lastIndexOf(".");
-        if (index > 0) {
+        if (filePath == null) return null;
+        int slash = filePath.lastIndexOf('/');
+        int index = filePath.lastIndexOf('.');
+        if (index > slash + 1 && index < filePath.length() - 1) {
             return filePath.substring(index + 1);
         } else {
             return null;

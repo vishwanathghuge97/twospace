@@ -38,6 +38,8 @@ import net.typeblog.shelter.services.ILoadIconCallback;
 import net.typeblog.shelter.services.IShelterService;
 import net.typeblog.shelter.services.ShelterService;
 import net.typeblog.shelter.util.ApplicationInfoWrapper;
+import net.typeblog.shelter.util.AuthenticationUtility;
+import net.typeblog.shelter.util.LocalStorageManager;
 import net.typeblog.shelter.util.Utility;
 
 import java.util.ArrayList;
@@ -528,17 +530,20 @@ public class AppListFragment extends BaseFragment {
         // First, create an Intent to be sent when clicking on the shortcut
         Intent launchIntent = new Intent(DummyActivity.PUBLIC_UNFREEZE_AND_LAUNCH);
         launchIntent.setComponent(new ComponentName(getContext(), DummyActivity.class));
-        launchIntent.putExtra("packageName", app.getPackageName());
+        String linkedPackagesStr = null;
         if (linkedApps != null) {
-            String appListStr = linkedApps.stream()
+            linkedPackagesStr = linkedApps.stream()
                     .map(ApplicationInfoWrapper::getPackageName).collect(Collectors.joining(","));
-            id += appListStr.hashCode();
-            // Multiple apps can be added so that
-            // these "linked" apps are all resumed
-            // before launching the main app
-            // Note: PersistableBundle doesn't support String array lists inside them
-            launchIntent.putExtra("linkedPackages", appListStr);
+            id += linkedPackagesStr.hashCode();
         }
+        // The launcher keeps this intent for an unlimited time, so access is
+        // authorised by a random per-shortcut token stored in our private prefs.
+        // The packages themselves are looked up from storage when clicked.
+        String token = AuthenticationUtility.generateToken();
+        LocalStorageManager.getInstance().setString(
+                LocalStorageManager.PREF_SHORTCUT_TOKEN_PREFIX + token,
+                app.getPackageName() + "\n" + (linkedPackagesStr == null ? "" : linkedPackagesStr));
+        launchIntent.putExtra(DummyActivity.EXTRA_SHORTCUT_TOKEN, token);
         launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
         // Then tell the launcher to add the shortcut

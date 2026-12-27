@@ -162,8 +162,12 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
         result.setNotificationUri(getContext().getContentResolver(),
                 DocumentsContract.buildDocumentUri(AUTHORITY, parentDocumentId));
 
-        for (Map<String, Serializable> file : files) {
-            includeFile(result, file);
+        if (files != null) {
+            for (Map<String, Serializable> file : files) {
+                if (file != null) {
+                    includeFile(result, file);
+                }
+            }
         }
         return result;
     }
@@ -182,8 +186,11 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
     public AssetFileDescriptor openDocumentThumbnail(String documentId, Point sizeHint, CancellationSignal signal) {
         ensureServiceBound();
         try {
-            return new AssetFileDescriptor(
-                    mService.openThumbnail(documentId, sizeHint), 0, AssetFileDescriptor.UNKNOWN_LENGTH);
+            ParcelFileDescriptor fd = mService.openThumbnail(documentId, sizeHint);
+            if (fd == null) {
+                return null;
+            }
+            return new AssetFileDescriptor(fd, 0, AssetFileDescriptor.UNKNOWN_LENGTH);
         } catch (RemoteException e) {
             return null;
         }
@@ -207,8 +214,10 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
         ensureServiceBound();
         try {
             String parent = mService.deleteFile(documentId);
-            getContext().getContentResolver().notifyChange(
-                    DocumentsContract.buildDocumentUri(AUTHORITY, parent), null);
+            if (parent != null) {
+                getContext().getContentResolver().notifyChange(
+                        DocumentsContract.buildDocumentUri(AUTHORITY, parent), null);
+            }
         } catch (RemoteException e) {
 
         }
@@ -225,6 +234,7 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
     }
 
     private void includeFile(MatrixCursor cursor, Map<String, Serializable> fileInfo) {
+        if (fileInfo == null) return;
         final MatrixCursor.RowBuilder row = cursor.newRow();
         for (String col : DEFAULT_DOCUMENT_PROJECTION) {
             row.add(col, fileInfo.get(col));

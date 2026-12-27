@@ -10,6 +10,7 @@ import android.os.Build;
 
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.ui.DummyActivity;
+import net.typeblog.shelter.util.AuthenticationUtility;
 import net.typeblog.shelter.util.Utility;
 
 public class ShelterDeviceAdminReceiver extends DeviceAdminReceiver {
@@ -18,6 +19,9 @@ public class ShelterDeviceAdminReceiver extends DeviceAdminReceiver {
     @Override
     public void onProfileProvisioningComplete(Context context, Intent intent) {
         super.onProfileProvisioningComplete(context, intent);
+        // Adopt the auth key delivered by the system provisioning flow (pre-Oreo path;
+        // on Oreo+ FinalizeActivity adopts the same key from the activity intent).
+        AuthenticationUtility.adoptProvisionedKey(intent);
         // After Oreo, we use the activity intent ACTION_PROVISIONING_SUCCESSFUL for finalization
         // As it is an activity intent, it is way more reliable (and less hacky) than doing
         // it in a BroadcastReceiver

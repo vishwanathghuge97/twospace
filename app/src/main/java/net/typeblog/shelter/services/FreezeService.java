@@ -13,12 +13,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.IBinder;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.receivers.ShelterDeviceAdminReceiver;
-import net.typeblog.shelter.ui.DummyActivity;
 import net.typeblog.shelter.util.SettingsManager;
 import net.typeblog.shelter.util.Utility;
 
@@ -33,6 +33,11 @@ import java.util.Map;
 // will freeze all the apps that the user launched through Unfreeze & Launch
 // during the last session.
 public class FreezeService extends Service {
+    // Local action sent by the foreground notification's "Pause now" button.
+    // The service is not exported, so only our own PendingIntent can trigger it.
+    public static final String ACTION_FREEZE_ALL_NOW =
+            "net.typeblog.shelter.action.FREEZE_ALL_NOW";
+
     // Use a static variable and static methods to store the current list to be frozen
     // We don't need to run this service in another process, so the static context should
     // be sufficient for this. DummyActivity will use these static methods to add more apps
@@ -48,19 +53,13 @@ public class FreezeService extends Service {
         return sAppToFreeze.size() > 0;
     }
 
-    public static synchronized String[] getPendingApps() {
-        return sAppToFreeze.toArray(new String[0]);
-    }
-
-    public static synchronized void clearPendingApps() {
-        sAppToFreeze.clear();
-    }
-
     // An app being inactive for this amount of time will be frozen
     private static final long APP_INACTIVE_TIMEOUT = 1000;
 
     // Notification ID
     private static final int NOTIFICATION_ID = 0xe49c0;
+
+    private boolean mUnlockReceiverRegistered = false;
 
     // The actual receiver of the screen-off event
     private BroadcastReceiver mLockReceiver = new BroadcastReceiver() {
@@ -82,7 +81,10 @@ public class FreezeService extends Service {
             mAlarmManager.set(AlarmManager.RTC_WAKEUP,
                     System.currentTimeMillis() + ((long) SettingsManager.getInstance().getAutoFreezeDelay()) * 1000,
                     null, mFreezeWork, null);
-            registerReceiver(mUnlockReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
+            if (!mUnlockReceiverRegistered) {
+                registerReceiver(mUnlockReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
+                mUnlockReceiverRegistered = true;
+            }
         }
     };
 
@@ -110,29 +112,24 @@ public class FreezeService extends Service {
     private AlarmManager.OnAlarmListener mFreezeWork = () -> {
         synchronized (FreezeService.class) {
             // Cancel the unlock receiver first - the delay has passed if this work is executed
-            unregisterReceiver(mUnlockReceiver);
-
-            if (sAppToFreeze.size() > 0) {
-                DevicePolicyManager dpm = getSystemService(DevicePolicyManager.class);
-                ComponentName adminComponent = new ComponentName(FreezeService.this, ShelterDeviceAdminReceiver.class);
-                for (String app : sAppToFreeze) {
-                    boolean shouldFreeze = true;
-                    UsageStats stats =  mUsageStats.get(app);
-                    if (stats != null && mScreenLockTime - stats.getLastTimeUsed() <= APP_INACTIVE_TIMEOUT &&
-                            stats.getTotalTimeInForeground() >= APP_INACTIVE_TIMEOUT) {
-                        // Don't freeze foreground apps if requested
-                        shouldFreeze = false;
-                    }
-
-                    if (shouldFreeze) {
-                        dpm.setApplicationHidden(adminComponent, app, true);
-                    }
-                }
-                sAppToFreeze.clear();
-            }
+            cancelPendingFreeze();
+            freezePendingApps(true);
             stopSelf();
         }
     };
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_FREEZE_ALL_NOW.equals(intent.getAction())) {
+            synchronized (FreezeService.class) {
+                cancelPendingFreeze();
+                freezePendingApps(false);
+                Toast.makeText(getApplicationContext(), R.string.freeze_all_success, Toast.LENGTH_SHORT).show();
+                stopSelf();
+            }
+        }
+        return START_NOT_STICKY;
+    }
 
     @Override
     public void onCreate() {
@@ -146,8 +143,51 @@ public class FreezeService extends Service {
 
     @Override
     public void onDestroy() {
+        cancelPendingFreeze();
+        try {
+            unregisterReceiver(mLockReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // Already unregistered
+        }
         super.onDestroy();
-        unregisterReceiver(mLockReceiver);
+    }
+
+    private void cancelPendingFreeze() {
+        if (mAlarmManager != null) {
+            mAlarmManager.cancel(mFreezeWork);
+        }
+        if (mUnlockReceiverRegistered) {
+            try {
+                unregisterReceiver(mUnlockReceiver);
+            } catch (IllegalArgumentException ignored) {
+                // Already unregistered
+            }
+            mUnlockReceiverRegistered = false;
+        }
+    }
+
+    private void freezePendingApps(boolean applyForegroundSkip) {
+        synchronized (FreezeService.class) {
+            if (sAppToFreeze.isEmpty()) return;
+            DevicePolicyManager dpm = getSystemService(DevicePolicyManager.class);
+            ComponentName adminComponent = new ComponentName(FreezeService.this, ShelterDeviceAdminReceiver.class);
+            for (String app : sAppToFreeze) {
+                boolean shouldFreeze = true;
+                if (applyForegroundSkip) {
+                    UsageStats stats = mUsageStats.get(app);
+                    if (stats != null && mScreenLockTime - stats.getLastTimeUsed() <= APP_INACTIVE_TIMEOUT &&
+                            stats.getTotalTimeInForeground() >= APP_INACTIVE_TIMEOUT) {
+                        // Don't freeze foreground apps if requested
+                        shouldFreeze = false;
+                    }
+                }
+
+                if (shouldFreeze) {
+                    dpm.setApplicationHidden(adminComponent, app, true);
+                }
+            }
+            sAppToFreeze.clear();
+        }
     }
 
     @Nullable
@@ -164,16 +204,16 @@ public class FreezeService extends Service {
                 R.drawable.ic_lock_open_white_24dp
         );
 
-        // Add a quick action to freeze all applications in list right now
-        // by just reusing the intent for the "freeze all" desktop shortcut
-        Intent intentFreeze = new Intent(DummyActivity.PUBLIC_FREEZE_ALL);
-        // The intent for the shortcut lives in the main profile, while this
-        // service runs in the work profile.
-        Utility.transferIntentToProfileUnsigned(this, intentFreeze);
+        // Add a quick action to pause all applications in list right now.
+        // This stays inside the work profile: the service freezes the pending
+        // apps directly instead of bouncing through DummyActivity.
+        Intent intentFreeze = new Intent(this, FreezeService.class);
+        intentFreeze.setAction(ACTION_FREEZE_ALL_NOW);
+        PendingIntent pendingFreeze = PendingIntent.getService(this, 0, intentFreeze,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         notification.actions = new Notification.Action[] {
                 new Notification.Action.Builder(
-                        null, getString(R.string.service_auto_freeze_now),
-                        PendingIntent.getActivity(this, 0, intentFreeze, PendingIntent.FLAG_IMMUTABLE)
+                        null, getString(R.string.service_auto_freeze_now), pendingFreeze
                 ).build()
         };
 
