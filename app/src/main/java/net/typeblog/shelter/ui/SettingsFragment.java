@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.RemoteException;
 import android.provider.Settings;
 import android.view.View;
@@ -69,8 +70,9 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     @Override
     public void onCreatePreferences(Bundle bundle, String s) {
         addPreferencesFromResource(R.xml.preferences_settings);
-        mServiceWork = IShelterService.Stub.asInterface(
-                ((Bundle) getActivity().getIntent().getParcelableExtra("extras")).getBinder("profile_service"));
+        Bundle extras = getActivity() != null ? getActivity().getIntent().getBundleExtra("extras") : null;
+        IBinder service = extras != null ? extras.getBinder("profile_service") : null;
+        mServiceWork = service != null ? IShelterService.Stub.asInterface(service) : null;
 
         // Set the displayed version
         ValuePreference prefVersion = findPreference(SETTINGS_VERSION);
@@ -250,7 +252,9 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 // Request all files permission on R and beyond
                 boolean hasPermission = ensureSpecialAccessPermission(() -> {
                     try {
-                        return mServiceWork.hasAllFileAccessPermission() && Utility.checkAllFileAccessPermission();
+                        return mServiceWork != null
+                                && mServiceWork.hasAllFileAccessPermission()
+                                && Utility.checkAllFileAccessPermission();
                     } catch (RemoteException e) {
                         return false;
                     }
@@ -269,7 +273,9 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 // activities. Always test with this disabled.
                 hasPermission = ensureSpecialAccessPermission(() -> {
                     try {
-                        return mServiceWork.hasSystemAlertPermission() && Utility.checkSystemAlertPermission(getContext());
+                        return mServiceWork != null
+                                && mServiceWork.hasSystemAlertPermission()
+                                && Utility.checkSystemAlertPermission(getContext());
                     } catch (RemoteException e) {
                         return false;
                     }
@@ -298,7 +304,9 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
 
             boolean hasPermission = ensureSpecialAccessPermission(() -> {
                 try {
-                    return mServiceWork.hasUsageStatsPermission() && Utility.checkUsageStatsPermission(getContext());
+                    return mServiceWork != null
+                            && mServiceWork.hasUsageStatsPermission()
+                            && Utility.checkUsageStatsPermission(getContext());
                 } catch (RemoteException e) {
                     return false;
                 }

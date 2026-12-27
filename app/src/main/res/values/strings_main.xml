@@ -14,6 +14,9 @@
     <string name="main_empty_search_title">No apps match “%1$s”</string>
     <string name="main_empty_search_body">Try a different name.</string>
     <string name="main_empty_search_action">Clear search</string>
+    <string name="main_load_error_title">Couldn\'t load apps</string>
+    <string name="main_load_error_body">Try again in a moment.</string>
+    <string name="main_load_error_action">Try again</string>
     <string name="main_paused">Paused</string>
 
     <string name="sheet_open">Open</string>

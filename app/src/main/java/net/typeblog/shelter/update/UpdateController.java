@@ -446,13 +446,20 @@ public final class UpdateController {
     }
 
     private boolean isMetered() {
-        ConnectivityManager cm = (ConnectivityManager) mActivity.getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (cm == null) return true;
-        Network network = cm.getActiveNetwork();
-        if (network == null) return true;
-        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
-        if (caps == null) return true;
-        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        try {
+            ConnectivityManager cm = (ConnectivityManager) mActivity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            Network network = cm.getActiveNetwork();
+            if (network == null) return true;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps == null) return true;
+            return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        } catch (RuntimeException e) {
+            // Network state unavailable: ask before a possibly large download
+            // instead of crashing or assuming Wi-Fi.
+            Log.w(TAG, "could not read network state", e);
+            return true;
+        }
     }
 
     private static String formatSize(long bytes) {

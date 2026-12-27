@@ -12,7 +12,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.IBinder;
 import android.os.RemoteException;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -76,6 +75,7 @@ public class AppListFragment extends BaseFragment {
     private View mEmptyAction = null;
     private View mEmptySearchAction = null;
     private boolean mHasLoaded = false;
+    private boolean mLoadFailed = false;
 
     // Receiver for Refresh events
     // used for app changes
@@ -112,10 +112,12 @@ public class AppListFragment extends BaseFragment {
         }
     };
 
-    static AppListFragment newInstance(IShelterService service, boolean isRemote) {
+    static AppListFragment newInstance(boolean isRemote) {
         AppListFragment fragment = new AppListFragment();
         Bundle args = new Bundle();
-        args.putBinder("service", service.asBinder());
+        // Only plain data goes into fragment arguments: they are saved and
+        // restored by the system. The service binder is resolved from the host
+        // activity at runtime, so restored fragments never keep a dead binder.
         args.putBoolean("is_remote", isRemote);
         fragment.setArguments(args);
         return fragment;
@@ -125,9 +127,32 @@ public class AppListFragment extends BaseFragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mDefaultIcon = getActivity().getPackageManager().getDefaultActivityIcon();
-        IBinder service = getArguments().getBinder("service");
-        mService = IShelterService.Stub.asInterface(service);
-        mIsRemote = getArguments().getBoolean("is_remote");
+        Bundle args = getArguments();
+        mIsRemote = args != null && args.getBoolean("is_remote");
+    }
+
+    /** Resolve the current service from the host activity. */
+    private boolean ensureService() {
+        if (!(getActivity() instanceof MainActivity)) return false;
+        IShelterService service = ((MainActivity) getActivity()).getService(mIsRemote);
+        if (service == null) return false;
+        mService = service;
+        if (mAdapter != null) {
+            mAdapter.setService(service);
+        }
+        return true;
+    }
+
+    /** Called by MainActivity once both profile services are bound. */
+    void onHostServicesReady() {
+        if (!ensureService() || mAdapter == null) return;
+        updateEmptyState();
+        updateWorkPausableCount();
+        // A restored fragment may have tried to load before the services were
+        // bound again. Only kick off a load if there is nothing loaded yet.
+        if (!mHasLoaded && !mRefreshing) {
+            refresh();
+        }
     }
 
     @Override
@@ -143,6 +168,7 @@ public class AppListFragment extends BaseFragment {
                     .registerReceiver(mPauseAllReceiver, new IntentFilter(BROADCAST_PAUSE_ALL));
         }
         if (mAdapter != null) {
+            ensureService();
             // The search query lives in the activity and survives tab switches;
             // apply it to this fragment's adapter when it becomes active.
             if (getActivity() instanceof MainActivity) {
@@ -159,6 +185,7 @@ public class AppListFragment extends BaseFragment {
         super.onDestroyView();
         mRefreshing = false;
         mHasLoaded = false;
+        mLoadFailed = false;
         mAdapter = null;
         mList = null;
         mSwipeRefresh = null;
@@ -218,7 +245,18 @@ public class AppListFragment extends BaseFragment {
     }
 
     private void updateEmptyState() {
-        if (!mHasLoaded || mAdapter == null || mEmptyState == null) return;
+        if (mAdapter == null || mEmptyState == null) return;
+
+        if (mLoadFailed) {
+            mEmptyState.setVisibility(View.VISIBLE);
+            mEmptyTitle.setText(R.string.main_load_error_title);
+            mEmptyMessage.setText(R.string.main_load_error_body);
+            ((TextView) mEmptyAction).setText(R.string.main_load_error_action);
+            mEmptyAction.setVisibility(View.VISIBLE);
+            mEmptySearchAction.setVisibility(View.GONE);
+            return;
+        }
+        if (!mHasLoaded) return;
 
         int total = mAdapter.getTotalCount();
         int shown = mAdapter.getItemCount();
@@ -248,6 +286,14 @@ public class AppListFragment extends BaseFragment {
     }
 
     private void onEmptyActionClicked() {
+        if (mLoadFailed) {
+            mLoadFailed = false;
+            if (mLoadingView != null) mLoadingView.setVisibility(View.VISIBLE);
+            if (mList != null) mList.setVisibility(View.INVISIBLE);
+            if (mEmptyState != null) mEmptyState.setVisibility(View.GONE);
+            refresh();
+            return;
+        }
         if (mAdapter.getTotalCount() == 0 && mIsRemote) {
             ((MainActivity) getActivity()).selectTab(false);
         } else {
@@ -260,7 +306,7 @@ public class AppListFragment extends BaseFragment {
     }
 
     private void pauseAllShownApps() {
-        if (mAdapter == null) return;
+        if (mAdapter == null || !ensureService()) return;
         // Pause all unpaused non-system Second space apps, even while a search
         // filter is active (the action is not limited to the visible rows).
         int count = mAdapter.getTotalCount();
@@ -297,6 +343,10 @@ public class AppListFragment extends BaseFragment {
 
     void refresh() {
         if (mAdapter == null || mRefreshing || mSwipeRefresh == null) return;
+        if (!ensureService()) {
+            // Services are still binding; MainActivity calls onHostServicesReady().
+            return;
+        }
         mRefreshing = true;
         mSwipeRefresh.setRefreshing(true);
 
@@ -327,6 +377,7 @@ public class AppListFragment extends BaseFragment {
                         }
                         mSwipeRefresh.setRefreshing(false);
                         mHasLoaded = true;
+                        mLoadFailed = false;
                         mLoadingView.setVisibility(View.GONE);
                         mList.setVisibility(View.VISIBLE);
                         mAdapter.setData(apps);
@@ -338,14 +389,28 @@ public class AppListFragment extends BaseFragment {
                 }
             });
         } catch (RemoteException e) {
-            runOnUiThreadIfAlive(() -> {
-                mRefreshing = false;
-                mSwipeRefresh.setRefreshing(false);
-            });
+            showLoadFailed();
         }
     }
 
+    private void showLoadFailed() {
+        runOnUiThreadIfAlive(() -> {
+            mRefreshing = false;
+            mSwipeRefresh.setRefreshing(false);
+            if (mHasLoaded) {
+                // An already-visible list stays usable when a later refresh
+                // fails; only the pull-to-refresh spinner stops.
+                return;
+            }
+            mLoadFailed = true;
+            mLoadingView.setVisibility(View.GONE);
+            mList.setVisibility(View.INVISIBLE);
+            updateEmptyState();
+        });
+    }
+
     private void showAppActionsSheet(final ApplicationInfoWrapper app) {
+        if (!ensureService()) return;
         final BottomSheetDialog dialog = new BottomSheetDialog(requireContext());
         View sheet = LayoutInflater.from(requireContext()).inflate(R.layout.sheet_app_actions, null);
         dialog.setContentView(sheet);
@@ -553,7 +618,9 @@ public class AppListFragment extends BaseFragment {
             }
         };
 
-        final IShelterService target = isInstall ? activity.getOtherService(mIsRemote) : mService;
+        final IShelterService target = isInstall
+                ? activity.getOtherService(mIsRemote)
+                : (ensureService() ? mService : null);
         if (target == null) return;
 
         try {
@@ -585,6 +652,7 @@ public class AppListFragment extends BaseFragment {
     }
 
     void loadIconAndAddUnfreezeShortcut(final ApplicationInfoWrapper app, final List<ApplicationInfoWrapper> linkedApps) {
+        if (!ensureService()) return;
         try {
             // Call the service to load the latest icon
             mService.loadIcon(app, new ILoadIconCallback.Stub() {

@@ -116,6 +116,12 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
         mDefaultIcon = defaultIcon;
     }
 
+    // The fragment re-resolves the current profile service after the host
+    // activity rebinds (e.g. after process death); keep the adapter in sync.
+    void setService(IShelterService service) {
+        mService = service;
+    }
+
     void setAppActionHandler(AppActionHandler handler) {
         mAppActionHandler = handler;
     }

@@ -253,9 +253,9 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public Fragment createFragment(int position) {
                 if (position == 0) {
-                    return AppListFragment.newInstance(mServiceMain, false);
+                    return AppListFragment.newInstance(false);
                 } else if (position == 1) {
-                    return AppListFragment.newInstance(mServiceWork, true);
+                    return AppListFragment.newInstance(true);
                 } else {
                     throw new RuntimeException("How did this happen?");
                 }
@@ -294,6 +294,21 @@ public class MainActivity extends AppCompatActivity {
         });
         updateToolbar(pager.getCurrentItem());
         invalidateOptionsMenu();
+        // Restored fragments (e.g. after the process was killed and
+        // recreated) resume before the profile services are bound; tell them
+        // once the fresh services are available, both for already-restored
+        // fragments and for fragments added during the first layout pass.
+        notifyAppListFragments();
+        pager.post(this::notifyAppListFragments);
+    }
+
+    private void notifyAppListFragments() {
+        if (isDestroyed()) return;
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof AppListFragment) {
+                ((AppListFragment) fragment).onHostServicesReady();
+            }
+        }
     }
 
     String getCurrentSearchQuery() {
@@ -333,6 +348,11 @@ public class MainActivity extends AppCompatActivity {
         if (mWorkPausableCount == count) return;
         mWorkPausableCount = count;
         invalidateOptionsMenu();
+    }
+
+    // Get the service for the given side (or null while still binding)
+    IShelterService getService(boolean isRemote) {
+        return isRemote ? mServiceWork : mServiceMain;
     }
 
     // Get the service on the other side
