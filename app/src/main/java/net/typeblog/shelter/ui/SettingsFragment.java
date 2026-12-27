@@ -11,6 +11,7 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.provider.Settings;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -26,6 +27,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import net.typeblog.shelter.R;
 import net.typeblog.shelter.services.IShelterService;
 import net.typeblog.shelter.update.UpdateController;
+import net.typeblog.shelter.update.UpdateReminder;
 import net.typeblog.shelter.util.SettingsManager;
 import net.typeblog.shelter.util.Utility;
 
@@ -35,6 +37,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     private static final String SETTINGS_VERSION = "settings_version";
     private static final String SETTINGS_SOURCE_CODE = "settings_source_code";
     private static final String SETTINGS_CHECK_UPDATES = "settings_check_updates";
+    private static final String SETTINGS_TURN_OFF_INSTALL_ACCESS = "settings_turn_off_install_access";
     private static final String SETTINGS_CROSS_PROFILE_FILE_CHOOSER = "settings_cross_profile_file_chooser";
     private static final String SETTINGS_BLOCK_CONTACTS_SEARCHING = "settings_block_contacts_searching";
     private static final String SETTINGS_AUTO_FREEZE_SERVICE = "settings_auto_freeze_service";
@@ -53,6 +56,7 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
     private SwitchPreferenceCompat mPrefSkipForeground = null;
 
     private ValuePreference mPrefAutoFreezeDelay = null;
+    private ValuePreference mPrefTurnOffInstallAccess = null;
 
     private UpdateController mUpdateController = null;
 
@@ -97,6 +101,22 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
                 return true;
             });
         }
+
+        // Post-update reminder row: only shown while Android still allows this
+        // app to install APKs. It disappears on resume as soon as the user
+        // turns the permission off in system settings.
+        mPrefTurnOffInstallAccess = findPreference(SETTINGS_TURN_OFF_INSTALL_ACCESS);
+        if (mPrefTurnOffInstallAccess != null) {
+            mPrefTurnOffInstallAccess.setOnPreferenceClickListener(pref -> {
+                if (!UpdateReminder.openInstallPermissionSettings(requireContext())) {
+                    Toast.makeText(requireContext(),
+                            R.string.update_turn_off_settings_fallback,
+                            Toast.LENGTH_LONG).show();
+                }
+                return true;
+            });
+        }
+        updateInstallAccessRow();
 
         // Open source code url on click
         Preference prefSourceCode = findPreference(SETTINGS_SOURCE_CODE);
@@ -167,6 +187,10 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
         if (mUpdateController != null) {
             mUpdateController.onResume();
         }
+
+        // Re-read install access on every resume so the row disappears as soon
+        // as the user turns it off in system settings.
+        updateInstallAccessRow();
     }
 
     @Override
@@ -236,6 +260,13 @@ public class SettingsFragment extends PreferenceFragmentCompat implements Prefer
         }
         if (mPrefSkipForeground != null) {
             mPrefSkipForeground.setVisible(visible);
+        }
+    }
+
+    private void updateInstallAccessRow() {
+        if (mPrefTurnOffInstallAccess != null) {
+            mPrefTurnOffInstallAccess.setVisible(
+                    UpdateReminder.isInstallAccessOn(requireContext()));
         }
     }
 

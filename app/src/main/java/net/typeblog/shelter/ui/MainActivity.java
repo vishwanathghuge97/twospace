@@ -23,6 +23,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
@@ -42,6 +43,7 @@ import net.typeblog.shelter.services.IAppInstallCallback;
 import net.typeblog.shelter.services.IShelterService;
 import net.typeblog.shelter.services.IStartActivityProxy;
 import net.typeblog.shelter.services.KillerService;
+import net.typeblog.shelter.update.UpdateReminder;
 import net.typeblog.shelter.util.LocalStorageManager;
 import net.typeblog.shelter.util.SettingsManager;
 import net.typeblog.shelter.util.UriForwardProxy;
@@ -81,6 +83,8 @@ public class MainActivity extends AppCompatActivity {
     private int mCountPersonal = -1, mCountWork = -1;
     private int mWorkPausableCount = 0;
     private String mCurrentSearchQuery = null;
+    private AlertDialog mPostUpdateDialog = null;
+    private boolean mPostUpdatePromptShown = false;
 
     private final BroadcastReceiver mClearSearchReceiver = new BroadcastReceiver() {
         @Override
@@ -235,6 +239,7 @@ public class MainActivity extends AppCompatActivity {
             registerStartActivityProxies();
             startKiller();
             buildView();
+            maybeShowPostUpdatePrompt();
         } else {
             Toast.makeText(this, getString(R.string.work_mode_disabled), Toast.LENGTH_LONG).show();
             finish();
@@ -323,6 +328,47 @@ public class MainActivity extends AppCompatActivity {
             if (fragment instanceof AppListFragment) {
                 ((AppListFragment) fragment).onHostServicesReady();
             }
+        }
+    }
+
+    /**
+     * After an in-app update installs, Android may still allow TwoSpace to
+     * install APKs. Ask once to turn that permission back off; "Not now" only
+     * snoozes the reminder (Settings -> About keeps a row while it is on).
+     * UpdateReminder ignores a pending marker that is ahead of this build, so
+     * a cancelled or still-confirming install shows nothing.
+     */
+    private void maybeShowPostUpdatePrompt() {
+        if (mPostUpdatePromptShown || isFinishing() || isDestroyed()) return;
+        if (!UpdateReminder.isPostUpdateReminderDue(this)) return;
+        mPostUpdatePromptShown = true;
+        mPostUpdateDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.update_turn_off_title)
+                .setMessage(R.string.update_turn_off_body)
+                .setPositiveButton(R.string.update_open_settings, (dialog, which) -> {
+                    // Snooze before leaving: if the user comes back without
+                    // turning it off, remind again later instead of nagging on
+                    // every resume.
+                    UpdateReminder.snooze(this);
+                    if (!UpdateReminder.openInstallPermissionSettings(this)) {
+                        Toast.makeText(this, R.string.update_turn_off_settings_fallback,
+                                Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.update_not_now, (dialog, which) ->
+                        UpdateReminder.snooze(this))
+                .setOnCancelListener(dialog -> UpdateReminder.snooze(this))
+                .show();
+    }
+
+    private void dismissPostUpdateDialog() {
+        if (mPostUpdateDialog != null) {
+            try {
+                mPostUpdateDialog.dismiss();
+            } catch (RuntimeException ignored) {
+                // activity already gone
+            }
+            mPostUpdateDialog = null;
         }
     }
 
@@ -450,6 +496,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        dismissPostUpdateDialog();
         super.onDestroy();
 
         // DO NOT kill anything if we are restarting
