@@ -94,7 +94,7 @@
     <string name="freeze_all_success">Second space apps paused.</string>
     <string name="shortcut_create_success">Shortcut created on your launcher.</string>
     <string name="request_usage_stats">TwoSpace needs <b>Usage Stats</b> permission to do this. Please enable the permission for <b>BOTH OF THE TWO</b> TwoSpace apps shown in the dialog after you press \"Ok\". Failing to do so will cause this feature to not work properly.</string>
-    <string name="launch_app_fail">Cannot launch app %s because it has no GUI.</string>
+    <string name="launch_app_fail">Can\'t open %s because it has no app screen.</string>
     <string name="request_storage_manager">TwoSpace needs access to <b>All Files</b> to move files between Personal and Second space. Please allow it for <b>both</b> TwoSpace apps (Personal and Second space) in the dialog after you press \"Ok\".</string>
     <string name="request_system_alert">TwoSpace needs to <b>Draw over Other Apps</b> to move files between spaces. Please allow it for <b>both</b> TwoSpace apps (Personal and Second space) in the dialog after you press \"Ok\". This lets it start file moves from the background.</string>
 

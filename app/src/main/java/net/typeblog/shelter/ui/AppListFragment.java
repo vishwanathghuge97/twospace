@@ -1,6 +1,7 @@
 package net.typeblog.shelter.ui;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
@@ -328,15 +329,37 @@ public class AppListFragment extends BaseFragment {
         } catch (RemoteException ignored) {
         }
 
-        sheet.findViewById(R.id.sheet_btn_open).setOnClickListener(v -> {
-            dialog.dismiss();
-            Intent intent = new Intent(DummyActivity.UNFREEZE_AND_LAUNCH);
-            intent.setComponent(new ComponentName(getContext(), DummyActivity.class));
-            intent.putExtra("packageName", packageName);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            DummyActivity.registerSameProcessRequest(intent);
-            startActivity(intent);
-        });
+        final View openButton = sheet.findViewById(R.id.sheet_btn_open);
+        if (mIsRemote) {
+            // Second space apps need the work-profile flow to unfreeze and launch.
+            openButton.setOnClickListener(v -> {
+                dialog.dismiss();
+                Intent intent = new Intent(DummyActivity.UNFREEZE_AND_LAUNCH);
+                intent.setComponent(new ComponentName(getContext(), DummyActivity.class));
+                intent.putExtra("packageName", packageName);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                DummyActivity.registerSameProcessRequest(intent);
+                startActivity(intent);
+            });
+        } else {
+            // Personal apps belong to this profile: launch them directly.
+            // Routing them through DummyActivity would forward to Second space.
+            final Intent launchIntent =
+                    getContext().getPackageManager().getLaunchIntentForPackage(packageName);
+            openButton.setVisibility(launchIntent != null ? View.VISIBLE : View.GONE);
+            if (launchIntent != null) {
+                openButton.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    try {
+                        startActivity(launchIntent);
+                    } catch (ActivityNotFoundException | SecurityException e) {
+                        Toast.makeText(getContext(),
+                                getString(R.string.launch_app_fail, app.getLabel()),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }
 
         final View rowPause = sheet.findViewById(R.id.sheet_row_pause);
         final ImageView pauseIcon = sheet.findViewById(R.id.sheet_pause_icon);

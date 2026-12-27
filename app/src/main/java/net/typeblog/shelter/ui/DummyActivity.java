@@ -662,7 +662,17 @@ public class DummyActivity extends Activity {
             startActivity(launchIntent);
         } else {
             // Acknowledge the user that the application cannot be launched
-            Toast.makeText(this, getString(R.string.launch_app_fail, packageName), Toast.LENGTH_SHORT).show();
+            String label = packageName;
+            try {
+                CharSequence appLabel = getPackageManager().getApplicationLabel(
+                        getPackageManager().getApplicationInfo(packageName, 0));
+                if (appLabel != null && appLabel.length() > 0) {
+                    label = appLabel.toString();
+                }
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // Fall back to the package name
+            }
+            Toast.makeText(this, getString(R.string.launch_app_fail, label), Toast.LENGTH_SHORT).show();
         }
 
         finish();
