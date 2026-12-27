@@ -80,9 +80,10 @@ public class SetupWizardActivity extends AppCompatActivity {
             Fragment firstFragment;
             if (ACTION_RESUME_SETUP.equals(getIntent().getAction())) {
                 firstFragment = new ActionRequiredFragment();
-            } else if (!isProvisioningAllowedNow() && hasExistingProfile()) {
-                // A leftover profile from an earlier install cannot be used by this
-                // install, so go straight to the recovery instructions.
+            } else if (!isProvisioningAllowedNow()) {
+                // Provisioning is blocked (often by a work profile left from an
+                // earlier install), so go straight to recovery instead of
+                // walking through onboarding only to fail at the end.
                 firstFragment = new FailedFragment();
             } else {
                 firstFragment = new WelcomeFragment();
@@ -162,6 +163,10 @@ public class SetupWizardActivity extends AppCompatActivity {
     }
 
     private void retrySetup() {
+        if (!isProvisioningAllowedNow()) {
+            switchToFragment(new FailedFragment(), false);
+            return;
+        }
         switchToFragment(new PleaseWaitFragment(), false);
         setupProfile();
     }
@@ -269,12 +274,20 @@ public class SetupWizardActivity extends AppCompatActivity {
         private View mFooter = null;
         private MaterialButton mBack = null;
         private MaterialButton mNext = null;
+        private View mFailedFooter = null;
+        private MaterialButton mFailedPrimary = null;
+        private MaterialButton mFailedSecondary = null;
+        private MaterialButton mFailedExit = null;
 
         public void onNavigateBack() {
             // For sub-classes to implement
         }
 
         public void onNavigateNext() {
+            // For sub-classes to implement
+        }
+
+        public void onNavigateSecondary() {
             // For sub-classes to implement
         }
 
@@ -307,6 +320,10 @@ public class SetupWizardActivity extends AppCompatActivity {
             mFooter = view.findViewById(R.id.wizard_footer);
             mBack = view.findViewById(R.id.wizard_back);
             mNext = view.findViewById(R.id.wizard_next);
+            mFailedFooter = view.findViewById(R.id.wizard_failed_footer);
+            mFailedPrimary = view.findViewById(R.id.wizard_failed_primary);
+            mFailedSecondary = view.findViewById(R.id.wizard_failed_secondary);
+            mFailedExit = view.findViewById(R.id.wizard_failed_exit);
 
             mBack.setOnClickListener(v -> {
                 if (mActionHandled || !isAdded() || mActivity == null) return;
@@ -317,6 +334,21 @@ public class SetupWizardActivity extends AppCompatActivity {
                 if (mActionHandled || !isAdded() || mActivity == null) return;
                 mActionHandled = true;
                 onNavigateNext();
+            });
+            mFailedPrimary.setOnClickListener(v -> {
+                if (mActionHandled || !isAdded() || mActivity == null) return;
+                mActionHandled = true;
+                onNavigateNext();
+            });
+            mFailedSecondary.setOnClickListener(v -> {
+                if (mActionHandled || !isAdded() || mActivity == null) return;
+                mActionHandled = true;
+                onNavigateSecondary();
+            });
+            mFailedExit.setOnClickListener(v -> {
+                if (mActionHandled || !isAdded() || mActivity == null) return;
+                mActionHandled = true;
+                onNavigateBack();
             });
             return view;
         }
@@ -374,12 +406,17 @@ public class SetupWizardActivity extends AppCompatActivity {
             mNext.setVisibility(showNext ? View.VISIBLE : View.GONE);
         }
 
-        protected void setNextText(int resId) {
-            mNext.setText(resId);
+        protected void showFailureFooter(boolean shown) {
+            mFailedFooter.setVisibility(shown ? View.VISIBLE : View.GONE);
         }
 
-        protected void setBackText(int resId) {
-            mBack.setText(resId);
+        protected void setFailureTexts(int primaryRes, int secondaryRes) {
+            mFailedPrimary.setText(primaryRes);
+            mFailedSecondary.setText(secondaryRes);
+        }
+
+        protected void setNextText(int resId) {
+            mNext.setText(resId);
         }
 
         protected void resetAction() {
@@ -500,7 +537,7 @@ public class SetupWizardActivity extends AppCompatActivity {
     }
 
     public static class FailedFragment extends BaseWizardFragment {
-        private int mMode = SetupFailureMode.EXIT;
+        private int mMode = SetupFailureMode.RETRY;
 
         @Override
         protected void configure() {
@@ -511,20 +548,19 @@ public class SetupWizardActivity extends AppCompatActivity {
 
             mMode = SetupFailureMode.choose(
                     mActivity.hasExistingProfile(), mActivity.isProvisioningAllowedNow());
-            if (mMode == SetupFailureMode.OPEN_SETTINGS) {
+            if (mMode == SetupFailureMode.OPEN_SETTINGS_WITH_PROFILE) {
                 setContent(R.string.wizard_failed_title, R.string.wizard_failed_old_profile_body);
-                showFooter(true, true);
-                setBackText(R.string.wizard_exit);
-                setNextText(R.string.wizard_open_settings);
-            } else if (mMode == SetupFailureMode.RETRY) {
-                setContent(R.string.wizard_failed_title, R.string.wizard_failed_retry_body);
-                showFooter(true, true);
-                setBackText(R.string.wizard_exit);
-                setNextText(R.string.wizard_try_again);
-            } else {
+            } else if (mMode == SetupFailureMode.OPEN_SETTINGS_GENERIC) {
                 setContent(R.string.wizard_failed_title, R.string.wizard_failed_body);
-                showFooter(false, true);
-                setNextText(R.string.wizard_exit);
+            } else {
+                setContent(R.string.wizard_failed_title, R.string.wizard_failed_retry_body);
+            }
+            showFooter(false, false);
+            showFailureFooter(true);
+            if (SetupFailureMode.primaryOpensSettings(mMode)) {
+                setFailureTexts(R.string.wizard_open_settings, R.string.wizard_try_again);
+            } else {
+                setFailureTexts(R.string.wizard_try_again, R.string.wizard_open_settings);
             }
         }
 
@@ -546,14 +582,22 @@ public class SetupWizardActivity extends AppCompatActivity {
         @Override
         public void onNavigateNext() {
             if (mActivity == null) return;
-            if (mMode == SetupFailureMode.OPEN_SETTINGS) {
+            if (SetupFailureMode.primaryOpensSettings(mMode)) {
                 if (!mActivity.openWorkProfileSettings()) {
                     resetAction();
                 }
-            } else if (mMode == SetupFailureMode.RETRY) {
-                mActivity.retrySetup();
             } else {
-                mActivity.finishWithResult(false);
+                mActivity.retrySetup();
+            }
+        }
+
+        @Override
+        public void onNavigateSecondary() {
+            if (mActivity == null) return;
+            if (SetupFailureMode.primaryOpensSettings(mMode)) {
+                mActivity.retrySetup();
+            } else if (!mActivity.openWorkProfileSettings()) {
+                resetAction();
             }
         }
     }
