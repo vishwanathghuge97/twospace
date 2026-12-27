@@ -22,8 +22,8 @@
     <string name="wizard_action_required_body">Tap the TwoSpace notification to finish setup. If it\'s not there, turn off Do Not Disturb and pull down the notification shade.</string>
 
     <string name="wizard_failed_title">Setup didn\'t finish</string>
-    <string name="wizard_failed_body">Your phone didn\'t allow a new Second space. Tap Open settings and remove any old Work profile there, then come back and tap Try again. If there is no old Work profile, your phone may block this feature.</string>
-    <string name="wizard_failed_old_profile_body">A Second space from an earlier install — or another Work profile — is still on this phone. Tap Open settings, remove it, then come back and tap Try again.</string>
+    <string name="wizard_failed_body">Your phone didn\'t allow a new Second space. Tap Open settings and remove any old Work profile there (Remove work profile), then come back and tap Try again. If there is no old Work profile, your phone may block this feature.</string>
+    <string name="wizard_failed_old_profile_body">A Second space from an earlier install — or another Work profile — is still on this phone. Tap Open settings, tap Remove work profile, then come back and tap Try again.</string>
     <string name="wizard_failed_retry_body">Tap Try again to finish setup.</string>
     <string name="wizard_open_settings">Open settings</string>
     <string name="wizard_try_again">Try again</string>

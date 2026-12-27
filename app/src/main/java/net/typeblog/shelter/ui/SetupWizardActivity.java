@@ -172,7 +172,20 @@ public class SetupWizardActivity extends AppCompatActivity {
     }
 
     private boolean openWorkProfileSettings() {
+        // Open the exported accounts screen (ACTION_MANAGED_PROFILE_SETTINGS needs
+        // MANAGE_USERS for third-party apps). These AOSP Settings extras make it
+        // start on the Work profile tab and scroll to + highlight the
+        // "Remove work profile" preference. Settings apps that do not know them
+        // ignore them, so the plain accounts screen and Settings root stay as
+        // fallbacks.
+        Bundle args = new Bundle();
+        args.putString(SettingsLinks.EXTRA_FRAGMENT_ARG_KEY, SettingsLinks.KEY_REMOVE_PROFILE);
+        args.putInt(SettingsLinks.EXTRA_SHOW_FRAGMENT_TAB, SettingsLinks.WORK_PROFILE_TAB);
+        Intent accountsWithHighlight = new Intent(Settings.ACTION_SYNC_SETTINGS);
+        accountsWithHighlight.putExtra(SettingsLinks.EXTRA_SHOW_FRAGMENT_ARGUMENTS, args);
+
         Intent[] candidates = new Intent[]{
+                accountsWithHighlight,
                 new Intent(Settings.ACTION_SYNC_SETTINGS),
                 new Intent(Settings.ACTION_SETTINGS)
         };
