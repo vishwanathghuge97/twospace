@@ -80,6 +80,7 @@ public class MainActivity extends AppCompatActivity {
     private ViewPager2 mPager;
     private int mCountPersonal = -1, mCountWork = -1;
     private int mWorkPausableCount = 0;
+    private String mCurrentSearchQuery = null;
 
     private final BroadcastReceiver mClearSearchReceiver = new BroadcastReceiver() {
         @Override
@@ -292,6 +293,11 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
         updateToolbar(pager.getCurrentItem());
+        invalidateOptionsMenu();
+    }
+
+    String getCurrentSearchQuery() {
+        return mCurrentSearchQuery;
     }
 
     private void updateToolbar(int position) {
@@ -324,6 +330,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     void onWorkPausableCount(int count) {
+        if (mWorkPausableCount == count) return;
         mWorkPausableCount = count;
         invalidateOptionsMenu();
     }
@@ -336,6 +343,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     boolean servicesAlive() {
+        if (mServiceMain == null || mServiceWork == null) {
+            return false;
+        }
         try {
             mServiceMain.ping();
         } catch (Exception e) {
@@ -441,7 +451,8 @@ public class MainActivity extends AppCompatActivity {
         inflater.inflate(R.menu.main_activity_menu, menu);
 
         // Initialize the search button
-        SearchView searchView = (SearchView) menu.findItem(R.id.main_menu_search).getActionView();
+        final MenuItem searchItem = menu.findItem(R.id.main_menu_search);
+        SearchView searchView = (SearchView) searchItem.getActionView();
         searchView.setQueryHint(getString(R.string.search));
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
@@ -451,13 +462,24 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public boolean onQueryTextChange(String newText) {
+                String normalized = newText == null ? "" : newText.toLowerCase().trim();
+                mCurrentSearchQuery = normalized.isEmpty() ? null : normalized;
                 Intent intent = new Intent(BROADCAST_SEARCH_FILTER_CHANGED);
-                intent.putExtra("text", newText.toLowerCase().trim());
+                intent.putExtra("text", normalized);
                 LocalBroadcastManager.getInstance(MainActivity.this)
                         .sendBroadcast(intent);
                 return true;
             }
         });
+        // The menu is recreated on some lifecycle events (e.g. tab switches);
+        // keep the active search visible and consistent with the list filter.
+        // Capture the query first: expanding the action view may clear the
+        // SearchView (and call onQueryTextChange("")) before we restore it.
+        final String query = mCurrentSearchQuery;
+        if (query != null) {
+            searchItem.expandActionView();
+            searchView.setQuery(query, false);
+        }
         return true;
     }
 
@@ -466,11 +488,15 @@ public class MainActivity extends AppCompatActivity {
         boolean workTab = mPager != null && mPager.getCurrentItem() == 1;
         MenuItem pauseAll = menu.findItem(R.id.menu_pause_all);
         MenuItem installInWork = menu.findItem(R.id.menu_install_in_work);
+        MenuItem settings = menu.findItem(R.id.main_menu_settings);
         if (pauseAll != null) {
             pauseAll.setVisible(workTab && mWorkPausableCount > 0);
         }
         if (installInWork != null) {
             installInWork.setVisible(workTab);
+        }
+        if (settings != null) {
+            settings.setVisible(mServiceWork != null);
         }
         return true;
     }
@@ -479,6 +505,9 @@ public class MainActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
         if (itemId == R.id.main_menu_settings) {
+            if (mServiceWork == null) {
+                return true;
+            }
             Intent settingsIntent = new Intent(this, SettingsActivity.class);
             Bundle extras = new Bundle();
             extras.putBinder("profile_service", mServiceWork.asBinder());
@@ -498,7 +527,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void onApkSelected(Uri uri) {
-        if (uri == null) return;
+        if (uri == null || mServiceWork == null) return;
         UriForwardProxy proxy = new UriForwardProxy(getApplicationContext(), uri);
 
         try {
@@ -506,10 +535,15 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void callback(int result) {
                     runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
                         // The other side will have closed the Fd for us
-                        if (result == RESULT_OK)
+                        if (result == RESULT_OK) {
                             Toast.makeText(MainActivity.this,
                                     R.string.install_app_to_profile_success, Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(MainActivity.this,
+                                    R.string.install_app_to_profile_failed, Toast.LENGTH_LONG).show();
+                        }
                     });
                 }
             });

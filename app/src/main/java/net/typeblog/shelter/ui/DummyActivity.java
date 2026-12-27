@@ -370,16 +370,12 @@ public class DummyActivity extends Activity {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                // For Q, since we use the more "manual" method of installation,
-                // we have to also pass the split APKs ("Configuration APKs" as Google calls it)
-                // Although these are available since API 26, we don't need to
-                // take care of them for versions before Q since we don't actually
-                // install the APKs before Q.
-                actionInstallPackageQ(uri, getIntent().getStringArrayExtra("split_apks"));
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+            // For Q, since we use the more "manual" method of installation,
+            // we have to also pass the split APKs ("Configuration APKs" as Google calls it)
+            // Although these are available since API 26, we don't need to
+            // take care of them for versions before Q since we don't actually
+            // install the APKs before Q.
+            actionInstallPackageQ(uri, getIntent().getStringArrayExtra("split_apks"));
         } else {
             Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE, uri);
             intent.putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, getPackageName());
@@ -397,31 +393,53 @@ public class DummyActivity extends Activity {
     // We have to switch to using PackageInstaller for the job, which isn't quite
     // as elegant because now we really need to read the entire apk and write to it
     // Keep this case only for Q for now.
-    private void actionInstallPackageQ(Uri uri, String[] split_apks) throws IOException {
+    private void actionInstallPackageQ(Uri uri, String[] split_apks) {
+        if (uri == null) {
+            appInstallFinished(Activity.RESULT_CANCELED);
+            return;
+        }
         PackageInstaller pi = getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        int sessionId = pi.createSession(params);
+        PackageInstaller.Session session = null;
+        InstallationProgressListener listener = null;
+        int createdSessionId = -1;
+        try {
+            createdSessionId = pi.createSession(params);
+            // Show the progress dialog first
+            listener = new InstallationProgressListener(this, pi, createdSessionId);
+            pi.registerSessionCallback(listener);
+            session = pi.openSession(createdSessionId);
+        } catch (IOException | RuntimeException e) {
+            if (listener != null) listener.dismiss();
+            if (createdSessionId != -1) {
+                try {
+                    pi.abandonSession(createdSessionId);
+                } catch (RuntimeException ignored) {
+                }
+            }
+            appInstallFinished(Activity.RESULT_CANCELED);
+            return;
+        }
 
-        // Show the progress dialog first
-        pi.registerSessionCallback(new InstallationProgressListener(this, pi, sessionId));
-
-        PackageInstaller.Session session = pi.openSession(sessionId);
-        doInstallPackageQ(uri, split_apks, session, () -> {
+        final PackageInstaller.Session openedSession = session;
+        final InstallationProgressListener progressListener = listener;
+        doInstallPackageQ(uri, split_apks, openedSession, progressListener, () -> {
             // We have finished piping the streams, show the progress as 10%
-            session.setStagingProgress(0.1f);
+            openedSession.setStagingProgress(0.1f);
 
             // Commit the session
             PendingIntent pendingIntent = createInstallerCallbackPendingIntent();
-            session.commit(pendingIntent.getIntentSender());
+            openedSession.commit(pendingIntent.getIntentSender());
         });
     }
 
     // The background part of the installation process on Q (reading APKs etc)
     // that must be executed on another thread
     // Put them in background to avoid stalling the UI thread
-    private void doInstallPackageQ(Uri baseUri, String[] split_apks, PackageInstaller.Session session, Runnable callback) {
-        ArrayList<Uri> uris = new ArrayList<>();
+    private void doInstallPackageQ(Uri baseUri, String[] split_apks, PackageInstaller.Session session,
+                                   InstallationProgressListener progressListener, Runnable callback) {
+        final ArrayList<Uri> uris = new ArrayList<>();
         uris.add(baseUri);
         if (split_apks != null && split_apks.length > 0) {
             for (String apk : split_apks) {
@@ -430,17 +448,49 @@ public class DummyActivity extends Activity {
         }
 
         new Thread(() -> {
+            boolean failed = false;
             for (Uri uri : uris) {
-                try (InputStream is = getContentResolver().openInputStream(uri);
-                     OutputStream os = session.openWrite(UUID.randomUUID().toString(), 0, is.available())
-                ) {
+                InputStream is = null;
+                OutputStream os = null;
+                try {
+                    is = getContentResolver().openInputStream(uri);
+                    if (is == null) {
+                        failed = true;
+                        break;
+                    }
+                    os = session.openWrite(UUID.randomUUID().toString(), 0, is.available());
                     Utility.pipe(is, os);
                     session.fsync(os);
-                } catch (IOException e) {
-
+                } catch (IOException | RuntimeException e) {
+                    failed = true;
+                    break;
+                } finally {
+                    if (os != null) {
+                        try {
+                            os.close();
+                        } catch (IOException ignored) {
+                        }
+                    }
+                    if (is != null) {
+                        try {
+                            is.close();
+                        } catch (IOException ignored) {
+                        }
+                    }
                 }
             }
 
+            if (failed) {
+                try {
+                    session.abandon();
+                } catch (RuntimeException ignored) {
+                }
+                runOnUiThread(() -> {
+                    if (progressListener != null) progressListener.dismiss();
+                    appInstallFinished(Activity.RESULT_CANCELED);
+                });
+                return;
+            }
             runOnUiThread(callback);
         }).start();
     }

@@ -25,7 +25,7 @@
             android:background="@color/ts_bg"
             android:theme="@style/ToolbarTheme"
             app:layout_scrollFlags="scroll|enterAlways"
-            app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.DayNight"
             app:subtitleTextAppearance="@style/TextAppearance.TS.Caption"
             app:titleTextAppearance="@style/TextAppearance.TS.Title" />
 

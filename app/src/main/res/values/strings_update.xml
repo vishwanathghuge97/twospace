@@ -20,10 +20,10 @@
     <string name="update_permission_body">Android needs permission to install a new version of TwoSpace. Turn on \"Allow installation of unknown apps\" for TwoSpace in Settings.</string>
     <string name="update_open_settings">Open settings</string>
 
-    <string name="update_network_error">Could\'t check for updates. Check your internet and try again.</string>
+    <string name="update_network_error">Couldn\'t check for updates. Check your internet and try again.</string>
     <string name="update_download_error">Couldn\'t download the update. Check your internet and try again.</string>
     <string name="update_download_error_later">Couldn\'t download the update. Please try again later.</string>
-    <string name="update_check_error">Could\'t check for updates. Please try again.</string>
+    <string name="update_check_error">Couldn\'t check for updates. Please try again.</string>
     <string name="update_unsafe_retry">Couldn\'t check for updates safely. Please try again.</string>
     <string name="update_signature_error">Couldn\'t check for updates safely. Please try again later.</string>
     <string name="update_not_set_up">Updates aren\'t set up correctly. Please try again later.</string>

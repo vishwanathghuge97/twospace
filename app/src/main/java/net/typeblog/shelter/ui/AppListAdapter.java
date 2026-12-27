@@ -53,7 +53,14 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
             if (mIndex >= 0) {
                 ApplicationInfoWrapper info = mList.get(mIndex);
                 mTitle.setText(info.getLabel());
-                mPausedChip.setVisibility(info.isHidden() ? View.VISIBLE : View.GONE);
+                if (info.isHidden()) {
+                    mPausedChip.setVisibility(View.VISIBLE);
+                    itemView.setContentDescription(mTitle.getContext()
+                            .getString(R.string.list_item_disabled, info.getLabel()));
+                } else {
+                    mPausedChip.setVisibility(View.GONE);
+                    itemView.setContentDescription(null);
+                }
 
                 // Load the application icon from cache
                 // or populate the cache through the service
@@ -129,6 +136,10 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
         return mList.get(position);
     }
 
+    ApplicationInfoWrapper getOrigItem(int position) {
+        return mOrigList.get(position);
+    }
+
     void setData(List<ApplicationInfoWrapper> apps) {
         mOrigList.clear();
         mList.clear();
@@ -173,9 +184,7 @@ public class AppListAdapter extends RecyclerView.Adapter<AppListAdapter.ViewHold
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup viewGroup, int i) {
         LayoutInflater inflater = LayoutInflater.from(viewGroup.getContext());
         View view = inflater.inflate(R.layout.app_list_item, viewGroup, false);
-        ViewHolder vh = new ViewHolder(view);
-        vh.setIndex(i);
-        return vh;
+        return new ViewHolder(view);
     }
 
     @Override

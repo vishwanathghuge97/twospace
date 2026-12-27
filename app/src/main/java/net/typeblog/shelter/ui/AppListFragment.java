@@ -100,8 +100,9 @@ public class AppListFragment extends BaseFragment {
     private BroadcastReceiver mSearchReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (mAdapter == null) return;
             String query = intent.getStringExtra("text");
-            if ("".equals(query)) {
+            if (query != null && query.isEmpty()) {
                 // Consider empty query as null
                 query = null;
             }
@@ -142,10 +143,31 @@ public class AppListFragment extends BaseFragment {
                     .registerReceiver(mPauseAllReceiver, new IntentFilter(BROADCAST_PAUSE_ALL));
         }
         if (mAdapter != null) {
+            // The search query lives in the activity and survives tab switches;
+            // apply it to this fragment's adapter when it becomes active.
+            if (getActivity() instanceof MainActivity) {
+                mAdapter.setSearchQuery(((MainActivity) getActivity()).getCurrentSearchQuery());
+            }
             updateEmptyState();
             updateWorkPausableCount();
         }
         refresh();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        mRefreshing = false;
+        mHasLoaded = false;
+        mAdapter = null;
+        mList = null;
+        mSwipeRefresh = null;
+        mLoadingView = null;
+        mEmptyState = null;
+        mEmptyTitle = null;
+        mEmptyMessage = null;
+        mEmptyAction = null;
+        mEmptySearchAction = null;
     }
 
     @Override
@@ -239,9 +261,11 @@ public class AppListFragment extends BaseFragment {
 
     private void pauseAllShownApps() {
         if (mAdapter == null) return;
-        int count = mAdapter.getItemCount();
+        // Pause all unpaused non-system Second space apps, even while a search
+        // filter is active (the action is not limited to the visible rows).
+        int count = mAdapter.getTotalCount();
         for (int i = 0; i < count; i++) {
-            ApplicationInfoWrapper app = mAdapter.getItem(i);
+            ApplicationInfoWrapper app = mAdapter.getOrigItem(i);
             if (app.isSystem() || app.isHidden()) continue;
             try {
                 mService.freezeApp(app);
@@ -255,16 +279,24 @@ public class AppListFragment extends BaseFragment {
     private void updateWorkPausableCount() {
         if (!mIsRemote || mAdapter == null || !(getActivity() instanceof MainActivity)) return;
         int pausable = 0;
-        for (int i = 0; i < mAdapter.getItemCount(); i++) {
-            ApplicationInfoWrapper app = mAdapter.getItem(i);
+        for (int i = 0; i < mAdapter.getTotalCount(); i++) {
+            ApplicationInfoWrapper app = mAdapter.getOrigItem(i);
             if (!app.isSystem() && !app.isHidden()) pausable++;
         }
         ((MainActivity) getActivity()).onWorkPausableCount(pausable);
     }
 
+    private void runOnUiThreadIfAlive(Runnable action) {
+        if (!isAdded() || getActivity() == null) return;
+        getActivity().runOnUiThread(() -> {
+            if (!isAdded() || getActivity() == null
+                    || mAdapter == null || mSwipeRefresh == null) return;
+            action.run();
+        });
+    }
+
     void refresh() {
-        if (mAdapter == null) return;
-        if (mRefreshing) return;
+        if (mAdapter == null || mRefreshing || mSwipeRefresh == null) return;
         mRefreshing = true;
         mSwipeRefresh.setRefreshing(true);
 
@@ -272,22 +304,27 @@ public class AppListFragment extends BaseFragment {
             mService.getApps(new IGetAppsCallback.Stub() {
                 @Override
                 public void callback(List<ApplicationInfoWrapper> apps) {
+                    final List<String> widgetProviders = new ArrayList<>();
+                    final List<String> crossProfilePackages = new ArrayList<>();
                     if (mIsRemote) {
-                        mCrossProfileWidgetProviders.clear();
-                        mCrossProfilePackages.clear();
-
                         // Update the cross-profile packages / widget providers list
                         try {
-                            mCrossProfileWidgetProviders.addAll(mService.getCrossProfileWidgetProviders());
+                            widgetProviders.addAll(mService.getCrossProfileWidgetProviders());
 
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                                mCrossProfilePackages.addAll(mService.getCrossProfilePackages());
+                                crossProfilePackages.addAll(mService.getCrossProfilePackages());
                         } catch (RemoteException ignored) {
 
                         }
                     }
 
-                    runOnUiThread(() -> {
+                    runOnUiThreadIfAlive(() -> {
+                        if (mIsRemote) {
+                            mCrossProfileWidgetProviders.clear();
+                            mCrossProfileWidgetProviders.addAll(widgetProviders);
+                            mCrossProfilePackages.clear();
+                            mCrossProfilePackages.addAll(crossProfilePackages);
+                        }
                         mSwipeRefresh.setRefreshing(false);
                         mHasLoaded = true;
                         mLoadingView.setVisibility(View.GONE);
@@ -301,7 +338,10 @@ public class AppListFragment extends BaseFragment {
                 }
             });
         } catch (RemoteException e) {
-            // Just... do nothing for now
+            runOnUiThreadIfAlive(() -> {
+                mRefreshing = false;
+                mSwipeRefresh.setRefreshing(false);
+            });
         }
     }
 
@@ -323,7 +363,10 @@ public class AppListFragment extends BaseFragment {
             mService.loadIcon(app, new ILoadIconCallback.Stub() {
                 @Override
                 public void callback(Bitmap icon) {
-                    runOnUiThread(() -> appIcon.setImageBitmap(icon));
+                    if (!isAdded() || getActivity() == null) return;
+                    getActivity().runOnUiThread(() -> {
+                        if (isAdded()) appIcon.setImageBitmap(icon);
+                    });
                 }
             });
         } catch (RemoteException ignored) {
@@ -488,7 +531,9 @@ public class AppListFragment extends BaseFragment {
         }
 
         final View rowUninstall = sheet.findViewById(R.id.sheet_row_uninstall);
+        final View dividerBeforeUninstall = sheet.findViewById(R.id.sheet_divider_before_uninstall);
         rowUninstall.setVisibility(app.isSystem() ? View.GONE : View.VISIBLE);
+        dividerBeforeUninstall.setVisibility(app.isSystem() ? View.GONE : View.VISIBLE);
         rowUninstall.setOnClickListener(v -> {
             dialog.dismiss();
             installOrUninstall(app, false);
@@ -498,20 +543,24 @@ public class AppListFragment extends BaseFragment {
     }
 
     void installOrUninstall(final ApplicationInfoWrapper app, final boolean isInstall) {
+        if (!(getActivity() instanceof MainActivity)) return;
+        final MainActivity activity = (MainActivity) getActivity();
         IAppInstallCallback.Stub callback = new IAppInstallCallback.Stub() {
             @Override
             public void callback(int result) {
-                runOnUiThread(() ->
+                runOnUiThreadIfAlive(() ->
                         installAppCallback(result, app, isInstall));
             }
         };
 
+        final IShelterService target = isInstall ? activity.getOtherService(mIsRemote) : mService;
+        if (target == null) return;
+
         try {
             if (isInstall) {
-                ((MainActivity) getActivity()).getOtherService(mIsRemote)
-                        .installApp(app, callback);
+                target.installApp(app, callback);
             } else {
-                mService.uninstallApp(app, callback);
+                target.uninstallApp(app, callback);
             }
         } catch (RemoteException e) {
             // TODO: Maybe tell the user?
@@ -519,6 +568,7 @@ public class AppListFragment extends BaseFragment {
     }
 
     void installAppCallback(int result, ApplicationInfoWrapper app, boolean isInstall) {
+        if (getContext() == null) return;
         if (result == Activity.RESULT_OK) {
             int messageRes = isInstall
                     ? (mIsRemote ? R.string.toast_added_to_personal : R.string.toast_added_to_work)
@@ -540,7 +590,12 @@ public class AppListFragment extends BaseFragment {
             mService.loadIcon(app, new ILoadIconCallback.Stub() {
                 @Override
                 public void callback(Bitmap icon) {
-                    runOnUiThread(() -> addUnfreezeShortcut(app, linkedApps, icon));
+                    if (!isAdded() || getActivity() == null || getContext() == null) return;
+                    getActivity().runOnUiThread(() -> {
+                        if (isAdded() && getContext() != null) {
+                            addUnfreezeShortcut(app, linkedApps, icon);
+                        }
+                    });
                 }
             });
         } catch (RemoteException e) {

@@ -1,7 +1,6 @@
 package net.typeblog.shelter.update;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.net.ConnectivityManager;
@@ -10,6 +9,8 @@ import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+
+import androidx.appcompat.app.AlertDialog;
 
 import net.typeblog.shelter.BuildConfig;
 import net.typeblog.shelter.R;
