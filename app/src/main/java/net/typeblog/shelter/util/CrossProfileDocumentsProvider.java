@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsProvider;
 
@@ -33,6 +34,10 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
     // The dummy root path that will be replaced by the real path to external storage on the other side
     public static final String DUMMY_ROOT = "/shelter_storage_root/";
     private static final String AUTHORITY = "net.typeblog.shelter.documents";
+    // Upper bound for one cross-profile bind round trip. Provider calls run on
+    // Binder threads and must never block forever if the other profile cannot
+    // start the helper activity or it finishes without calling back.
+    private static final long BIND_TIMEOUT_MS = 5000;
     private static final String[] DEFAULT_ROOT_PROJECTION = new String[] {
             DocumentsContract.Root.COLUMN_ROOT_ID,
             DocumentsContract.Root.COLUMN_DOCUMENT_ID, DocumentsContract.Root.COLUMN_ICON,
@@ -44,7 +49,7 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
             DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED
     };
 
-    private IFileShuttleService mService = null;
+    private volatile IFileShuttleService mService = null;
     private Handler mHandler = new Handler(Looper.getMainLooper());
     // Periodic task to release the handle to the service
     // Since DocumentsProvider may persist for a long time,
@@ -52,16 +57,22 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
     // system to release memory
     private Runnable mReleaseServiceTask = this::releaseService;
     private final Object mLock = new Object();
+    private boolean mBindCompleted = false;
 
     private void doBindService() {
+        synchronized (mLock) {
+            mService = null;
+            mBindCompleted = false;
+        }
         // Call DummyActivity on the other side to bind the service for us
         Intent intent = new Intent(DummyActivity.START_FILE_SHUTTLE);
         Bundle extra = new Bundle();
         extra.putBinder("callback", new IFileShuttleServiceCallback.Stub() {
             @Override
             public void callback(IFileShuttleService service) {
-                mService = service;
                 synchronized (mLock) {
+                    mService = service;
+                    mBindCompleted = true;
                     mLock.notifyAll();
                 }
             }
@@ -69,42 +80,69 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
         intent.putExtra("extra", extra);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            Utility.transferIntentToProfile(getContext(), intent);
-        } catch (IllegalStateException e) {
-            // Try with the other action.
-            // We use distinct intent for parent -> profile and profile -> parent,
-            // to avoid the action chooser dialog
-            // so as a dirty hack here, we just try the other if one is not found.
-            intent.setAction(DummyActivity.START_FILE_SHUTTLE_2);
-            Utility.transferIntentToProfile(getContext(), intent);
+            try {
+                Utility.transferIntentToProfile(getContext(), intent);
+            } catch (IllegalStateException e) {
+                // Try with the other action.
+                // We use distinct intent for parent -> profile and profile -> parent,
+                // to avoid the action chooser dialog
+                // so as a dirty hack here, we just try the other if one is not found.
+                intent.setAction(DummyActivity.START_FILE_SHUTTLE_2);
+                Utility.transferIntentToProfile(getContext(), intent);
+            }
+            getContext().startActivity(intent);
+        } catch (RuntimeException e) {
+            // Missing profile/forwarder or the system refused to launch the
+            // helper activity. Complete the bind with no service instead of
+            // waiting for a callback that will never arrive.
+            synchronized (mLock) {
+                mService = null;
+                mBindCompleted = true;
+                mLock.notifyAll();
+            }
+            return;
         }
-        getContext().startActivity(intent);
 
         // A hack to convert the asynchronous process of starting service to synchronous
         synchronized (mLock) {
-            try {
-                mLock.wait();
-            } catch (InterruptedException e) {
-                // ???
+            long deadline = SystemClock.uptimeMillis() + BIND_TIMEOUT_MS;
+            while (!mBindCompleted) {
+                long remaining = deadline - SystemClock.uptimeMillis();
+                if (remaining <= 0) break;
+                try {
+                    mLock.wait(remaining);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
         }
     }
 
-    private void ensureServiceBound() {
-        if (mService == null) {
+    @Nullable
+    private synchronized IFileShuttleService ensureServiceBound() {
+        IFileShuttleService service = mService;
+        if (service == null) {
             doBindService();
+            service = mService;
         } else {
             try {
-                mService.ping();
-                resetReleaseService();
-            } catch (RemoteException e) {
+                service.ping();
+            } catch (RemoteException | RuntimeException e) {
                 doBindService();
+                service = mService;
             }
         }
+        if (service != null) {
+            resetReleaseService();
+        }
+        return service;
     }
 
     private void releaseService() {
-        mService = null;
+        synchronized (mLock) {
+            mService = null;
+        }
     }
 
     private void resetReleaseService() {
@@ -136,12 +174,13 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
 
     @Override
     public Cursor queryDocument(String documentId, String[] projection) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return null;
         final MatrixCursor result = new MatrixCursor(projection == null ? DEFAULT_DOCUMENT_PROJECTION : projection);
         Map<String, Serializable> fileInfo;
         try {
-            fileInfo = mService.loadFileMeta(documentId);
-        } catch (RemoteException e) {
+            fileInfo = service.loadFileMeta(documentId);
+        } catch (RemoteException | RuntimeException e) {
             return null;
         }
         includeFile(result, fileInfo);
@@ -150,11 +189,12 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
 
     @Override
     public Cursor queryChildDocuments(String parentDocumentId, String[] projection, String sortOrder) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return null;
         List<Map<String, Serializable>> files;
         try {
-            files = mService.loadFiles(parentDocumentId);
-        } catch (RemoteException e) {
+            files = service.loadFiles(parentDocumentId);
+        } catch (RemoteException | RuntimeException e) {
             return null;
         }
         final MatrixCursor result = new MatrixCursor(projection == null ? DEFAULT_DOCUMENT_PROJECTION : projection);
@@ -174,61 +214,66 @@ public class CrossProfileDocumentsProvider extends DocumentsProvider {
 
     @Override
     public ParcelFileDescriptor openDocument(String documentId, String mode, @Nullable CancellationSignal signal) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return null;
         try {
-            return mService.openFile(documentId, mode);
-        } catch (RemoteException e) {
+            return service.openFile(documentId, mode);
+        } catch (RemoteException | RuntimeException e) {
             return null;
         }
     }
 
     @Override
     public AssetFileDescriptor openDocumentThumbnail(String documentId, Point sizeHint, CancellationSignal signal) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return null;
         try {
-            ParcelFileDescriptor fd = mService.openThumbnail(documentId, sizeHint);
+            ParcelFileDescriptor fd = service.openThumbnail(documentId, sizeHint);
             if (fd == null) {
                 return null;
             }
             return new AssetFileDescriptor(fd, 0, AssetFileDescriptor.UNKNOWN_LENGTH);
-        } catch (RemoteException e) {
+        } catch (RemoteException | RuntimeException e) {
             return null;
         }
     }
 
     @Override
     public String createDocument(String parentDocumentId, String mimeType, String displayName) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return null;
         try {
-            String ret = mService.createFile(parentDocumentId, mimeType, displayName);
+            String ret = service.createFile(parentDocumentId, mimeType, displayName);
             getContext().getContentResolver().notifyChange(
                     DocumentsContract.buildDocumentUri(AUTHORITY, parentDocumentId), null);
             return ret;
-        } catch (RemoteException e) {
+        } catch (RemoteException | RuntimeException e) {
             return null;
         }
     }
 
     @Override
     public void deleteDocument(String documentId) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return;
         try {
-            String parent = mService.deleteFile(documentId);
+            String parent = service.deleteFile(documentId);
             if (parent != null) {
                 getContext().getContentResolver().notifyChange(
                         DocumentsContract.buildDocumentUri(AUTHORITY, parent), null);
             }
-        } catch (RemoteException e) {
-
+        } catch (RemoteException | RuntimeException e) {
+            // Nothing else to do if the other profile went away
         }
     }
 
     @Override
     public boolean isChildDocument(String parentDocumentId, String documentId) {
-        ensureServiceBound();
+        IFileShuttleService service = ensureServiceBound();
+        if (service == null) return false;
         try {
-            return mService.isChildOf(parentDocumentId, documentId);
-        } catch (RemoteException e) {
+            return service.isChildOf(parentDocumentId, documentId);
+        } catch (RemoteException | RuntimeException e) {
             return false;
         }
     }

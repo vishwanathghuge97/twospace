@@ -53,6 +53,10 @@ public class FreezeService extends Service {
         return sAppToFreeze.size() > 0;
     }
 
+    public static synchronized void clearPendingApps() {
+        sAppToFreeze.clear();
+    }
+
     // An app being inactive for this amount of time will be frozen
     private static final long APP_INACTIVE_TIMEOUT = 1000;
 
@@ -144,6 +148,10 @@ public class FreezeService extends Service {
     @Override
     public void onDestroy() {
         cancelPendingFreeze();
+        // Pending apps belong to this service instance. Do not keep a stale
+        // list that a later service instance would freeze after auto-pause
+        // was turned off or the service was stopped.
+        clearPendingApps();
         try {
             unregisterReceiver(mLockReceiver);
         } catch (IllegalArgumentException ignored) {

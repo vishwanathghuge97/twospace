@@ -504,7 +504,12 @@ public class MainActivity extends AppCompatActivity {
         // activity could have started those services
         // again. We will mess up the new activity
         // if we kill again.
-        if (!mRestarting)
+        // Also only clean up when the activity is actually finishing.
+        // Rotation/theme changes and system-initiated destruction while the
+        // task is still in recents must not stop KillerService or kill the
+        // work-profile process; recents swipes are handled by
+        // KillerService.onTaskRemoved().
+        if (!mRestarting && isFinishing())
             doOnDestroy();
     }
 

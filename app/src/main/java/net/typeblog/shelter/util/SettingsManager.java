@@ -80,10 +80,12 @@ public class SettingsManager {
         return mStorage.getBoolean(LocalStorageManager.PREF_BLOCK_CONTACTS_SEARCHING);
     }
 
-    // Set the enabled state of the auto freeze service
-    // This does NOT need to be synchronized nor applied across profile
+    // Set the enabled state of the auto freeze service.
+    // The actual service runs in the work profile, so the value is synced
+    // there as well; turning it off must stop the service and drop pending apps.
     public void setAutoFreezeServiceEnabled(boolean enabled) {
         mStorage.setBoolean(LocalStorageManager.PREF_AUTO_FREEZE_SERVICE, enabled);
+        syncSettingsToProfileBool(LocalStorageManager.PREF_AUTO_FREEZE_SERVICE, enabled);
     }
 
     // Get the enabled state of the auto freeze service

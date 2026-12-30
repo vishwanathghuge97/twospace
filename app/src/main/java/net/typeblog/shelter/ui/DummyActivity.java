@@ -277,10 +277,10 @@ public class DummyActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         if (requestCode == REQUEST_PERMISSION_EXTERNAL_STORAGE) {
-            if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 doStartFileShuttle();
             } else {
-                finish();
+                finishFileShuttle(null);
             }
         } else if (requestCode == REQUEST_PERMISSION_POST_NOTIFICATIONS) {
             // Regardless of the result, continue initialization
@@ -818,32 +818,51 @@ public class DummyActivity extends Activity {
             if (Utility.checkAllFileAccessPermission() && Utility.checkSystemAlertPermission(this)) {
                 doStartFileShuttle();
             } else {
-                finish();
+                finishFileShuttle(null);
             }
         }
     }
 
+    @Nullable
+    private IFileShuttleServiceCallback getFileShuttleCallback() {
+        Intent intent = getIntent();
+        if (intent == null) return null;
+        Bundle extra = intent.getBundleExtra("extra");
+        if (extra == null) return null;
+        IBinder binder = extra.getBinder("callback");
+        return IFileShuttleServiceCallback.Stub.asInterface(binder);
+    }
+
+    // Always answer the waiting provider, including failures; otherwise its
+    // binder thread stays blocked until the bind timeout expires.
+    private void finishFileShuttle(@Nullable IFileShuttleService shuttle) {
+        IFileShuttleServiceCallback callback = getFileShuttleCallback();
+        if (callback != null) {
+            try {
+                callback.callback(shuttle);
+            } catch (RemoteException | RuntimeException ignored) {
+                // The caller went away; never crash the helper activity
+            }
+        }
+        finish();
+    }
+
     private void doStartFileShuttle() {
-        ((ShelterApplication) getApplication()).bindFileShuttleService(new ServiceConnection() {
-            @Override
-            public void onServiceConnected(ComponentName name, IBinder service) {
-                IFileShuttleService shuttle = IFileShuttleService.Stub.asInterface(service);
-                IFileShuttleServiceCallback callback = IFileShuttleServiceCallback.Stub.asInterface(
-                        getIntent().getBundleExtra("extra").getBinder("callback"));
-                try {
-                    callback.callback(shuttle);
-                } catch (RemoteException e) {
-                    // Do Nothing
+        try {
+            ((ShelterApplication) getApplication()).bindFileShuttleService(new ServiceConnection() {
+                @Override
+                public void onServiceConnected(ComponentName name, IBinder service) {
+                    finishFileShuttle(IFileShuttleService.Stub.asInterface(service));
                 }
 
-                finish();
-            }
-
-            @Override
-            public void onServiceDisconnected(ComponentName name) {
-                // Do Nothing
-            }
-        });
+                @Override
+                public void onServiceDisconnected(ComponentName name) {
+                    // Do Nothing
+                }
+            });
+        } catch (RuntimeException e) {
+            finishFileShuttle(null);
+        }
     }
 
     private void actionSynchronizePreference() {
@@ -854,6 +873,14 @@ public class DummyActivity extends Activity {
         } else if (getIntent().hasExtra("int")) {
             LocalStorageManager.getInstance()
                     .setInt(name, getIntent().getIntExtra("int", Integer.MIN_VALUE));
+        }
+        if (LocalStorageManager.PREF_AUTO_FREEZE_SERVICE.equals(name)
+                && getIntent().hasExtra("boolean")
+                && !getIntent().getBooleanExtra("boolean", true)) {
+            // Turning auto-pause off must also drop pending apps and remove
+            // the foreground notification from the work profile.
+            FreezeService.clearPendingApps();
+            stopService(new Intent(this, FreezeService.class));
         }
         // TODO: Cases for other types
         SettingsManager.getInstance().applyAll();
